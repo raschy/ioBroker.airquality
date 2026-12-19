@@ -43,6 +43,7 @@ You can check other adapters for examples or ask in the developer community. Usi
 ### **WORK IN PROGRESS**
 
 - (raschy) change to version 4
+- (raschy) Data for 24 hours in a separate data point
 - (raschy) some dependency updates
 
 ### 0.1.7 (2025-08-22)

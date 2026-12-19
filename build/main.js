@@ -56,14 +56,14 @@ class Airquality extends utils.Adapter {
     numberOfElements = 0;
     retryCount = 0;
     retryDelay = 2;
-    maxRetries = 3;
+    maxRetries = 5;
     timeoutId;
     /**
-     * Is called when databases are connected and adapter received configuration.
-     */
+ * Is called when databases are connected and adapter received configuration.
+ */
     async onReady() {
         this.log.debug('Adapter startet ...');
-        await this.delay(Math.floor(Math.random() * 10000)); // delay start for 0-10 seconds
+        await this.delay(Math.floor(Math.random() * 10000 + 10)); // delay start for 10-20 seconds
         //
         try {
             this.stationList = await (0, api_calls_1.getStations)();
@@ -71,13 +71,13 @@ class Airquality extends utils.Adapter {
         catch (err) {
             this.log.error(`[onReady] Error when calling getStations: ${JSON.stringify(err)}`);
         }
-        //
         try {
             this.components = await (0, api_calls_1.getComponents)();
         }
         catch (err) {
             this.log.error(`[onReady] Error when calling getComponents: ${JSON.stringify(err)}`);
         }
+        //console.log('[onReady] Components: ', this.components);
         //
         if (this.config.stations.length == 0) {
             this.log.info('[onReady] No stations specified');
@@ -93,33 +93,49 @@ class Airquality extends utils.Adapter {
         await this.controller();
     }
     /**
-     * controller
+     * Controller function to manage the data retrieval and processing workflow.
+     * @returns
      */
     async controller() {
+        this.log.debug('[controller] Start controller');
+        let result;
+        // 1. Daten abrufen
         try {
-            const data = await this.worker();
-            if (data) {
-                this.log.info('[controller] Data retrieved successfully.');
-                // Verarbeitung der Daten hier...
-                await this.setState('info.lastUpdate', { val: Date.now(), ack: true });
-                this.stopAdapter();
-            }
-            else {
+            result = await this.worker();
+            if (!result) {
                 throw new Error('No data received.');
             }
         }
         catch (err) {
             this.retryCount++;
-            this.log.warn(`[controller] Retrieval failed (attempt ${this.retryCount}/${this.maxRetries}): ${String(err)}`);
             if (this.retryCount < this.maxRetries) {
+                this.log.warn(`[controller] Retrieval failed (attempt ${this.retryCount}/${this.maxRetries}): ${String(err)}`);
                 this.log.info(`[controller] New attempt in ${this.retryDelay} minutes...`);
-                this.timeoutId = this.setTimeout(() => this.controller(), this.retryDelay * 60000);
+                this.timeoutId = this.setTimeout(() => {
+                    this.timeoutId = undefined;
+                    void this.controller();
+                }, this.retryDelay * 60_000);
+                return;
             }
-            else {
-                this.log.silly('[controller] Maximum number of attempts reached. Adapter will terminated.');
-                this.stopAdapter();
-            }
+            this.log.error(`[controller] Retrieval failed after ${this.retryCount} attempts: ${String(err)}`);
+            this.stopAdapter();
+            return;
         }
+        // 2. Daten erfolgreich abgerufen
+        this.log.debug(`[controller] Data retrieved: ${JSON.stringify(result)}`);
+        try {
+            // Verarbeitung der Daten hier ...
+            await this.setState('info.lastUpdate', { val: Date.now(), ack: true });
+        }
+        catch (err) {
+            this.log.error(`[controller] Data processing failed: ${String(err)}`);
+            this.stopAdapter();
+            return;
+        }
+        this.retryCount = 0;
+        this.log.info('[controller] Data retrieved successfully.');
+        // 3. Scheduled-Lauf erfolgreich abgeschlossen
+        this.stopAdapter();
     }
     /**
      * worker function to call data from the selected stations
@@ -133,7 +149,6 @@ class Airquality extends utils.Adapter {
             for (const station of selectedStations) {
                 await this.delay(Math.floor(Math.random() * 1000));
                 this.log.debug(`[worker] fetches data from ${station}`);
-                //this.actualStation = station;
                 this.numberOfElements = 0;
                 // all available components
                 const measurement = await (0, api_calls_1.getMeasurements)(station);
@@ -146,8 +161,14 @@ class Airquality extends utils.Adapter {
                 if (measurementComp.success) {
                     await this.parseData(measurementComp);
                 }
+                // 24h available components
+                const measurement24h = await (0, api_calls_1.getMeasurements24h)(station);
+                if (measurement24h.success && measurement24h.history) {
+                    await this.persistHistory24h(station, measurement24h.history);
+                    //console.log(`[worker] 24h measurements for station ${station}:`, JSON.stringify(measurement24h.history)	);
+                }
             }
-            //
+            // 4. Daten erfolgreich abgerufen
             return success;
         }
         catch (error) {
@@ -159,6 +180,39 @@ class Airquality extends utils.Adapter {
             }
             return false;
         }
+    }
+    /**
+     * Persists the 24h history for a station
+     * @param station
+     * @param history
+     */
+    async persistHistory24h(station, history) {
+        const id = `${station}.History24h`;
+        await this.setObjectNotExistsAsync(id, {
+            type: 'state',
+            common: {
+                name: {
+                    "en": "24h History",
+                    "de": "24h Historie",
+                    "ru": "24-часовая история",
+                    "pt": "História 24h",
+                    "nl": "24 uur per dag geschiedenis",
+                    "fr": "24h History",
+                    "it": "Storia 24 ore",
+                    "es": "24h History",
+                    "pl": "Historia 24h",
+                    "uk": "24-годинна історія",
+                    "zh-cn": "24 小时历史"
+                },
+                type: 'string',
+                role: 'json',
+                read: true,
+                write: false,
+            },
+            native: {},
+        });
+        await this.setState(id, JSON.stringify(history), true);
+        this.log.debug(`[persistHistory24h] History gespeichert: ${id}`);
     }
     /**
      * Persist the measurements
@@ -272,7 +326,7 @@ class Airquality extends utils.Adapter {
                     'zh-cn': '上次测量的时间',
                 },
                 type: 'string',
-                role: 'date.start',
+                role: 'value.string',
                 unit: '',
                 read: true,
                 write: false,
@@ -294,16 +348,16 @@ class Airquality extends utils.Adapter {
         Payload: {"stationId":"145","measurementTime":"2025-06-03 14:00:00","measurementValues":[
         [3,105,1,"1.746"],[5,5,0,"0.25"],[1,17,0,"0.85"],[9,10,0,"1"]
         ]}
-        */
+            */
         if (Object.keys(payload).length === 0) {
             this.log.debug('[parseData] No data received');
             return;
         }
-        const localDate = new Date();
-        const summerOffset = localDate.getTimezoneOffset() / 60;
         //
         const stationId = payload.stationId;
-        const timeEndAdjusted = this.correctHour(payload.measurementTime, summerOffset * -1 - 1);
+        //console.log(`[parseData] Payload measurementTime: ${payload.measurementTime}`);
+        const timeEndAdjusted = (0, api_calls_1.formatUbaMeasurementTime)(payload.measurementTime);
+        //console.log(`[parseData] Adjusted measurement time: ${timeEndAdjusted}`);
         //
         await this.createObject(this.stationList[stationId].code, this.stationList[stationId].city, this.stationList[stationId].street);
         //
@@ -340,11 +394,11 @@ class Airquality extends utils.Adapter {
                     en: 'Measurements from station',
                     de: 'Messungen von Station',
                     ru: 'Измерение со станции',
-                    pt: 'MediÃ§Ãµes da estaÃ§Ã£o',
+                    pt: 'Medidas da estação',
                     nl: 'Metingen vanaf het station',
                     fr: 'Mesures de la station',
                     it: 'Misure dalla stazione',
-                    es: 'Medidas desde la estaciÃ³n',
+                    es: 'Mediciones de la estación',
                     pl: 'Pomiary ze stacji',
                     uk: 'Вимірювання зі станції',
                     'zh-cn': '来自该站点的测量数据',
@@ -453,27 +507,14 @@ class Airquality extends utils.Adapter {
         return inputString.replace(regex, '_');
     }
     /**
-     * correct datestring from datestring by adding x hours (offset)
-     *
-     * @param s Datestring
-     * @param offset Offset
-     * @returns String with Date & Time
-     */
-    correctHour(s, offset) {
-        const dateString = s.split(' ')[0].split('-');
-        const sDate = `${dateString[2]}.${dateString[1]}.${dateString[0]}`;
-        //
-        const timeString = s.split(' ')[1].split(':');
-        const hour = parseInt(timeString[0]) + offset; //Korrektur
-        const sHour = hour.toString().padStart(2, '0');
-        const sTime = `${sHour}:${timeString[1]}`;
-        return `${sDate} ${sTime}`;
-    }
-    /**
      * my own methode to stop an adapter
      */
     stopAdapter() {
-        this.log.debug('[stopAdapter] Adapter will be stopped');
+        this.log.debug('[stopAdapter] The adapter is stopped as scheduled');
+        if (this.timeoutId !== undefined) {
+            this.clearTimeout(this.timeoutId);
+            this.timeoutId = undefined;
+        }
         this.terminate(utils.EXIT_CODES.ADAPTER_REQUESTED_TERMINATION);
     }
     /**

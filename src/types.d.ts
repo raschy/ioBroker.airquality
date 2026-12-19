@@ -101,3 +101,21 @@ type AirQualityResult = {
 	measurementTime?: string;
 	measurementValues?: AirQualityFromComponent[];
 };
+
+
+//	# Type Definitions for AirDataHistory #
+
+type AirQualityHistoryEntry = {
+    time: string;
+    value: number | null;
+};
+
+type AirQualityHistory = {
+    [componentId: number]: AirQualityHistoryEntry[];
+};
+
+type AirQuality24hResult = {
+    success: boolean;
+    stationId?: string;
+    history?: AirQualityHistory;
+};
