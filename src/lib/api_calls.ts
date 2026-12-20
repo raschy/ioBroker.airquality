@@ -397,7 +397,7 @@ function parseMeasurements24h(response: AirDataApiResponse<AirQualityData>): Air
 				let componentValue: number | null = null;
 
 				for (let i = 3; i < measurement.length; i++) {
-					const component = measurement[i] as AirQualityFromComponent;
+					const component = measurement[i] as unknown as AirQualityFromComponent;
 
 					if (component[0] === componentId) {
 						componentValue = component[1];

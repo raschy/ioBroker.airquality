@@ -1,11 +1,10 @@
 'use strict';
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.getStations = getStations;
-exports.v2_getComponents = v2_getComponents;
 exports.getComponents = getComponents;
 exports.getMeasurements = getMeasurements;
-exports.getMeasurements24h = getMeasurements24h;
 exports.getMeasurementsComp = getMeasurementsComp;
+exports.getMeasurements24h = getMeasurements24h;
 exports.formatUbaMeasurementTime = formatUbaMeasurementTime;
 const fs_1 = require("fs");
 const baseUrl = 'https://luftdaten.umweltbundesamt.de/api/air-data/v4/';
@@ -30,13 +29,13 @@ async function getStations() {
             throw new Error(`[getStations] HTTP-Fehler: ${response.status}`);
         }
         const raw = (await response.json());
-        console.log('[getStations] Count:', raw.count);
+        //console.log('[getStations] Count:', raw.count);
         //raw.count = 0; // Setze count auf 0, um leere Antwort zu simulieren
-        // Überprüfe, ob die Antwortstruktur gültig ist
+        // Check whether the response structure is valid
         if (!raw || typeof raw !== 'object' || !raw.data || typeof raw.data !== 'object' || raw.count < 1) {
             throw new Error('[getStations] Invalid or empty response structure from the server');
         }
-        // Iteriere über die Stationseinträge
+        // Iterate over the station entries
         for (const key in raw.data) {
             const entry = raw.data[key];
             if (!isValidStationEntry(entry)) {
@@ -56,7 +55,7 @@ async function getStations() {
                 zipcode: entry[19],
             };
         }
-        // Wenn keine gültigen Stationen gefunden wurden → Fehler!
+        // If no valid stations were found → Error!
         if (Object.keys(stations).length === 0) {
             throw new Error('No valid stations found');
         }
@@ -73,59 +72,6 @@ async function getStations() {
         }
         const expectedStrings = [0, 1, 3, 7, 8, 12, 17, 18, 19];
         return expectedStrings.every(index => typeof entry[index] === 'string');
-    }
-}
-/**
- *
- * @returns Components
- */
-async function v2_getComponents() {
-    const url = `${baseUrl}components/json?lang=de`;
-    try {
-        const response = await fetch(url, {
-            method: 'GET',
-            headers: {
-                accept: 'application/json',
-                'Content-Type': 'application/json',
-            },
-        });
-        if (!response.ok) {
-            throw new Error(`[getComponents] HTTP Error: ${response.status}`);
-        }
-        const raw = (await response.json());
-        if (!raw || typeof raw !== 'object') {
-            throw new Error('[getComponents] Unexpected response format');
-        }
-        const components = {};
-        for (const key of Object.keys(raw)) {
-            // skip Metadata like "count" and "indices"
-            if (key === 'count' || key === 'indices') {
-                continue;
-            }
-            const entry = raw[key];
-            //console.log('[getComponents] Entry ', entry);
-            if (Array.isArray(entry) && entry.length >= 5) {
-                const [id, code, symbol, unit, desc] = entry;
-                components[id] = {
-                    id,
-                    code,
-                    symbol,
-                    unit,
-                    desc,
-                };
-            }
-            else {
-                console.warn(`[getComponents] Invalid entry for key "${key}":`, entry);
-            }
-        }
-        if (Object.keys(components).length === 0) {
-            throw new Error('No valid components found');
-        }
-        return components;
-    }
-    catch (error) {
-        console.error('Error when calling up the components:', error);
-        throw error;
     }
 }
 /**
@@ -183,6 +129,7 @@ async function getComponents() {
 }
 /**
  * getMeasurements
+ *
  * @param stationCode alphanumeric Code
  * @returns Measurements
  */
@@ -206,7 +153,6 @@ async function getMeasurements(stationCode) {
         if (!response.ok) {
             throw new Error(`[getMeasurements] HTTP-Fehler: ${response.status}`);
         }
-        //
         const measuresResponse = (await response.json());
         await writeLog({ path: '/home/raschy/logs', file: 'airquality.log' }, `[getMeasurements] measuresResponse:  ${JSON.stringify(measuresResponse)}`);
         //
@@ -230,7 +176,7 @@ async function getMeasurements(stationCode) {
             if (typeof airQualityData !== 'object' || !airQualityData) {
                 continue;
             }
-            // Wenn keine Daten empfangen wurden, leeres Objekt
+            // If no data was received, empty object
             if (measuresResponse.count < 1) {
                 //console.log('[#getMeasurements] NoData, empty');
                 return { success: false };
@@ -262,85 +208,6 @@ async function getMeasurements(stationCode) {
         console.error('Error when calling up the measured values:', error);
         throw error;
     }
-}
-/**
- * getMeasurements24h
- * @param stationCode
- * @returns
- */
-async function getMeasurements24h(stationCode) {
-    try {
-        const urlSpec = 'airquality/json?';
-        const urlStation = await prepareQueryParameters24h(stationCode);
-        const url = [baseUrl, urlSpec, urlStation].join('');
-        //console.log('[getMeasurements24h] URL ', url);
-        await writeLog({ path: '/home/raschy/logs', file: 'airquality24h.log' }, `[getMeasurements24h] URL:  ${url}`);
-        //
-        const response = await fetch(url, {
-            method: 'GET',
-            headers: {
-                accept: 'application/json',
-                'Content-Type': 'application/json',
-                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/127.0.0.0 Safari/537.36',
-            },
-        });
-        if (!response.ok) {
-            throw new Error(`[getMeasurements24h] HTTP-Fehler: ${response.status}`);
-        }
-        //
-        const measuresResponse = (await response.json());
-        await writeLog({ path: '/home/raschy/logs', file: 'airquality24h.log' }, `[getMeasurements24h] measuresResponse:  ${JSON.stringify(measuresResponse)}`);
-        //
-        const history = parseMeasurements24h(measuresResponse);
-        //console.log('[getMeasurements24h] History:', JSON.stringify(history, null, 2),);
-        return { success: true, stationId: Object.keys(measuresResponse.data)[0], history };
-    }
-    catch (error) {
-        console.error('Error when calling up the measured values:', error);
-        throw error;
-    }
-}
-/**
- * parseMeasurements24h
- * @param response
- * @returns
- */
-function parseMeasurements24h(response) {
-    const result = {};
-    //console.log('[parseMeasurements24h] Response:', JSON.stringify(response, null, 2));
-    for (const stationId of Object.keys(response.data)) {
-        const measurements = response.data[stationId];
-        //console.log('[parseMeasurements24h] Measurements for station:', stationId, measurements);
-        // Alle vorhandenen Komponenten ermitteln
-        const componentIds = new Set();
-        for (const measurement of Object.values(measurements)) {
-            for (let i = 3; i < measurement.length; i++) {
-                const component = measurement[i];
-                componentIds.add(component[0]);
-            }
-        }
-        //console.log('[parseMeasurements24h] Found component IDs:', Array.from(componentIds));
-        // Für jede Stunde und jede Komponente einen Eintrag erzeugen
-        for (const componentId of componentIds) {
-            result[componentId] = [];
-        }
-        for (const [measureStart, measurement] of Object.entries(measurements)) {
-            const measureEnd = measurement[0];
-            //console.log(`[parseMeasurements24h] Measure start: ${measureStart}, Measure end: ${measureEnd}, Measurement:`, measurement);
-            for (const componentId of componentIds) {
-                let componentValue = null;
-                for (let i = 3; i < measurement.length; i++) {
-                    const component = measurement[i];
-                    if (component[0] === componentId) {
-                        componentValue = component[1];
-                        break;
-                    }
-                }
-                result[componentId].push({ time: measureEnd, value: componentValue });
-            }
-        }
-    }
-    return result;
 }
 /**
  *
@@ -413,6 +280,86 @@ async function getMeasurementsComp(stationCode, component) {
     }
 }
 /**
+ * getMeasurements24h get the last 24h measurements for a station
+ *
+ * @param stationCode alphanumeric Code
+ * @returns Measurements
+ */
+async function getMeasurements24h(stationCode) {
+    try {
+        const urlSpec = 'airquality/json?';
+        const urlStation = await prepareQueryParameters24h(stationCode);
+        const url = [baseUrl, urlSpec, urlStation].join('');
+        //console.log('[getMeasurements24h] URL ', url);
+        await writeLog({ path: '/home/raschy/logs', file: 'airquality24h.log' }, `[getMeasurements24h] URL:  ${url}`);
+        //
+        const response = await fetch(url, {
+            method: 'GET',
+            headers: {
+                accept: 'application/json',
+                'Content-Type': 'application/json',
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/127.0.0.0 Safari/537.36',
+            },
+        });
+        if (!response.ok) {
+            throw new Error(`[getMeasurements24h] HTTP-Fehler: ${response.status}`);
+        }
+        //
+        const measuresResponse = (await response.json());
+        await writeLog({ path: '/home/raschy/logs', file: 'airquality24h.log' }, `[getMeasurements24h] measuresResponse:  ${JSON.stringify(measuresResponse)}`);
+        //
+        const history = parseMeasurements24h(measuresResponse);
+        //console.log('[getMeasurements24h] History:', JSON.stringify(history, null, 2),);
+        return { success: true, stationId: Object.keys(measuresResponse.data)[0], history };
+    }
+    catch (error) {
+        console.error('Error when calling up the measured values:', error);
+        throw error;
+    }
+}
+/**
+ * parseMeasurements24h parses the 24-hour measurements response and organizes it into a structured history format.
+ *
+ * @param response The raw API response containing 24-hour air quality measurements.
+ * @returns A structured AirQualityHistory object mapping component IDs to their respective measurement entries over the last 24 hours.
+ */
+function parseMeasurements24h(response) {
+    const result = {};
+    //console.log('[parseMeasurements24h] Response:', JSON.stringify(response, null, 2));
+    for (const stationId of Object.keys(response.data)) {
+        const measurements = response.data[stationId];
+        //console.log('[parseMeasurements24h] Measurements for station:', stationId, measurements);
+        // Alle vorhandenen Komponenten ermitteln
+        const componentIds = new Set();
+        for (const measurement of Object.values(measurements)) {
+            for (let i = 3; i < measurement.length; i++) {
+                const component = measurement[i];
+                componentIds.add(component[0]);
+            }
+        }
+        //console.log('[parseMeasurements24h] Found component IDs:', Array.from(componentIds));
+        // Für jede Stunde und jede Komponente einen Eintrag erzeugen
+        for (const componentId of componentIds) {
+            result[componentId] = [];
+        }
+        for (const [measurement] of Object.entries(measurements)) {
+            const measureEnd = measurement[0];
+            for (const componentId of componentIds) {
+                let componentValue = null;
+                for (let i = 3; i < measurement.length; i++) {
+                    const component = measurement[i];
+                    if (component[0] === componentId) {
+                        componentValue = component[1];
+                        break;
+                    }
+                }
+                result[componentId].push({ time: measureEnd, value: componentValue });
+            }
+        }
+    }
+    return result;
+}
+/**
  * Formats the UBA measurement time string into a more readable format.
  *
  * @param value The raw measurement time string.
@@ -443,15 +390,16 @@ function formatUbaMeasurementTime(value) {
 }
 /**
  * prepareQueryParameters
+ *
  * @param stationCode alphanumeric Code
  * @returns preparedQuery
  */
-function prepareQueryParameters(stationCode) {
+async function prepareQueryParameters(stationCode) {
     const queryTime = new Date();
     // Datum und Stunde des Abfragezeitpunkts
-    const year = queryTime.getUTCFullYear();
-    const month = String(queryTime.getUTCMonth() + 1).padStart(2, '0');
-    const day = String(queryTime.getUTCDate()).padStart(2, '0');
+    //const year = queryTime.getUTCFullYear();
+    //const month = String(queryTime.getUTCMonth() + 1).padStart(2, '0');
+    //const day = String(queryTime.getUTCDate()).padStart(2, '0');
     const hour = queryTime.getUTCHours();
     // Debug-Ausgabe
     //console.log(`[prepareQueryParameters] Query time: ${queryTime.toLocaleString('de-DE')}, Year: ${year}, Month: ${month}, Day: ${day}, Hour: ${hour}`);
@@ -483,13 +431,14 @@ function prepareQueryParameters(stationCode) {
     if (stationCode.trim() !== '') {
         parameters.push(`station=${encodeURIComponent(stationCode)}`);
     }
-    writeLog({ path: '/home/raschy/logs', file: 'airquality.log' }, `[prepareQueryParameters] Start: ${queryTime.toLocaleString()}, UBA-Datum: ${ubaDateStr}, UBA-Stunde: ${timeFrom}`);
+    await writeLog({ path: '/home/raschy/logs', file: 'airquality.log' }, `[prepareQueryParameters] Start: ${queryTime.toLocaleString()}, UBA-Datum: ${ubaDateStr}, UBA-Stunde: ${timeFrom}`);
     return parameters.join('&');
 }
 /**
  * prepareQueryParameters24h
- * @param stationCode
- * @returns
+ *
+ * @param stationCode alphanumeric Code
+ * @returns preparedQuery
  */
 async function prepareQueryParameters24h(stationCode) {
     const endTime = new Date();
@@ -503,7 +452,7 @@ async function prepareQueryParameters24h(stationCode) {
         String(date.getMonth() + 1).padStart(2, '0'),
         String(date.getDate()).padStart(2, '0'),
     ].join('-');
-    const formatHour = (date) => date.getHours() === 0 ? 24 : date.getHours();
+    const formatHour = (date) => (date.getHours() === 0 ? 24 : date.getHours());
     const parameters = [
         `date_from=${formatDate(startTime)}`,
         `time_from=${formatHour(startTime)}`,
@@ -511,40 +460,48 @@ async function prepareQueryParameters24h(stationCode) {
         `time_to=${formatHour(endTime)}`,
         `station=${encodeURIComponent(stationCode)}`,
     ].join('&');
-    writeLog({ path: '/home/raschy/logs', file: 'airquality24h.log' }, `[prepareQueryParameters] Start: ${startTime.toLocaleString()}, Parameters: ${parameters}`);
+    await writeLog({ path: '/home/raschy/logs', file: 'airquality24h.log' }, `[prepareQueryParameters] Start: ${startTime.toLocaleString()}, Parameters: ${parameters}`);
     return parameters;
 }
-/**
- *
- * @param stationCode alphanumeric Code
- * @returns preparedQuery
- */
-function v1_prepareQueryParameters(stationCode) {
+/*
+function v1_prepareQueryParameters(stationCode: string): string {
     // Eine Stunde zurückrechnen
     const queryTime = new Date(Date.now() - 60 * 60 * 1000);
     //const queryTime = new Date(new Date(2026, 11, 7, 10, 5).getTime() - 60 * 60 * 1000); // Testdatum: 6. Dezember 2026, 00:05 Uhr
+
     // Datum und Stunde des Abfragezeitpunkts
     const year = queryTime.getFullYear();
     const month = String(queryTime.getMonth() + 1).padStart(2, '0');
     const day = String(queryTime.getDate()).padStart(2, '0');
     const hour = queryTime.getHours();
+
     // Debug-Ausgabe
-    console.log(`[# prepareQueryParameters] Query time: ${queryTime.toLocaleString('de-DE')}, ` +
-        `Year: ${year}, Month: ${month}, Day: ${day}, Hour: ${hour}`);
+    console.log(
+        `[# prepareQueryParameters] Query time: ${queryTime.toLocaleString('de-DE')}, ` +
+            `Year: ${year}, Month: ${month}, Day: ${day}, Hour: ${hour}`,
+    );
+
     // UBA-Stunde und gegebenenfalls UBA-Datum bestimmen
     const ubaDate = new Date(queryTime);
     const timeFrom = hour === 0 ? 24 : hour;
+
     if (hour === 0) {
         ubaDate.setDate(ubaDate.getDate() - 1);
     }
+
     // UBA-Datum formatieren
     const ubaYear = ubaDate.getFullYear();
     const ubaMonth = String(ubaDate.getMonth() + 1).padStart(2, '0');
     const ubaDay = String(ubaDate.getDate()).padStart(2, '0');
+
     const ubaDateStr = `${ubaYear}-${ubaMonth}-${ubaDay}`;
+
     // Debug-Ausgabe
-    console.log(`[# prepareQueryParameters] UBA date: ${ubaDate.toLocaleString('de-DE')}, ` +
-        `Year: ${ubaYear}, Month: ${ubaMonth}, Day: ${ubaDay}, Hour: ${timeFrom} ==> UBA date string: ${ubaDateStr}`);
+    console.log(
+        `[# prepareQueryParameters] UBA date: ${ubaDate.toLocaleString('de-DE')}, ` +
+            `Year: ${ubaYear}, Month: ${ubaMonth}, Day: ${ubaDay}, Hour: ${timeFrom} ==> UBA date string: ${ubaDateStr}`,
+    );
+
     // Parameter zusammenstellen
     const parameters = [
         `date_from=${ubaDateStr}`,
@@ -552,13 +509,21 @@ function v1_prepareQueryParameters(stationCode) {
         `date_to=${ubaDateStr}`,
         `time_to=${timeFrom}`,
     ];
+
     if (stationCode.trim() !== '') {
         parameters.push(`station=${encodeURIComponent(stationCode)}`);
     }
+
     //console.log(        `[# prepareQueryParameters] UBA date: ${ubaDateStr}, UBA hour: ${timeFrom}`,    );
-    writeLog({ path: '/home/raschy/logs', file: 'airquality.log' }, `[prepareQueryParameters] Start: ${queryTime.toLocaleString()}, UBA-Datum: ${ubaDateStr}, UBA-Stunde: ${timeFrom}`);
+
+    writeLog(
+        { path: '/home/raschy/logs', file: 'airquality.log' },
+        `[prepareQueryParameters] Start: ${queryTime.toLocaleString()}, UBA-Datum: ${ubaDateStr}, UBA-Stunde: ${timeFrom}`,
+    );
+
     return parameters.join('&');
 }
+*/
 /**
  * Writes a log entry to a file.
  *

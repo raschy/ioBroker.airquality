@@ -59,8 +59,8 @@ class Airquality extends utils.Adapter {
     maxRetries = 5;
     timeoutId;
     /**
- * Is called when databases are connected and adapter received configuration.
- */
+     * Is called when databases are connected and adapter received configuration.
+     */
     async onReady() {
         this.log.debug('Adapter startet ...');
         await this.delay(Math.floor(Math.random() * 10000 + 10)); // delay start for 10-20 seconds
@@ -94,7 +94,8 @@ class Airquality extends utils.Adapter {
     }
     /**
      * Controller function to manage the data retrieval and processing workflow.
-     * @returns
+     *
+     * @returns void
      */
     async controller() {
         this.log.debug('[controller] Start controller');
@@ -183,8 +184,9 @@ class Airquality extends utils.Adapter {
     }
     /**
      * Persists the 24h history for a station
-     * @param station
-     * @param history
+     
+     * @param station Station Code
+     * @param history 24h history data
      */
     async persistHistory24h(station, history) {
         const id = `${station}.History24h`;
@@ -192,17 +194,17 @@ class Airquality extends utils.Adapter {
             type: 'state',
             common: {
                 name: {
-                    "en": "24h History",
-                    "de": "24h Historie",
-                    "ru": "24-часовая история",
-                    "pt": "História 24h",
-                    "nl": "24 uur per dag geschiedenis",
-                    "fr": "24h History",
-                    "it": "Storia 24 ore",
-                    "es": "24h History",
-                    "pl": "Historia 24h",
-                    "uk": "24-годинна історія",
-                    "zh-cn": "24 小时历史"
+                    en: '24h History',
+                    de: '24h Historie',
+                    ru: '24-часовая история',
+                    pt: 'História 24h',
+                    nl: '24 uur per dag geschiedenis',
+                    fr: '24h History',
+                    it: 'Storia 24 ore',
+                    es: '24h History',
+                    pl: 'Historia 24h',
+                    uk: '24-годинна історія',
+                    'zh-cn': '24 小时历史',
                 },
                 type: 'string',
                 role: 'json',
@@ -355,7 +357,6 @@ class Airquality extends utils.Adapter {
         }
         //
         const stationId = payload.stationId;
-        //console.log(`[parseData] Payload measurementTime: ${payload.measurementTime}`);
         const timeEndAdjusted = (0, api_calls_1.formatUbaMeasurementTime)(payload.measurementTime);
         //console.log(`[parseData] Adjusted measurement time: ${timeEndAdjusted}`);
         //

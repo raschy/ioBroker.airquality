@@ -361,8 +361,6 @@ class Airquality extends utils.Adapter {
 		}
 		//
 		const stationId: number = payload.stationId;
-
-		//console.log(`[parseData] Payload measurementTime: ${payload.measurementTime}`);
 		const timeEndAdjusted = formatUbaMeasurementTime(payload.measurementTime);
 		//console.log(`[parseData] Adjusted measurement time: ${timeEndAdjusted}`);
 		//
