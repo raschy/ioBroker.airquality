@@ -34,8 +34,7 @@ class Airquality extends utils.Adapter {
 	private readonly maxRetries: number = 5;
 	private timeoutId: any;
 
-
-		/**
+	/**
 	 * Is called when databases are connected and adapter received configuration.
 	 */
 	private async onReady(): Promise<void> {
@@ -72,7 +71,8 @@ class Airquality extends utils.Adapter {
 
 	/**
 	 * Controller function to manage the data retrieval and processing workflow.
-	 * @returns 
+	 *
+	 * @returns void
 	 */
 	private async controller(): Promise<void> {
 		this.log.debug('[controller] Start controller');
@@ -153,11 +153,11 @@ class Airquality extends utils.Adapter {
 				if (measurementComp.success) {
 					await this.parseData(measurementComp);
 				}
-	
+
 				// 24h available components
 				const measurement24h = await getMeasurements24h(station);
 				if (measurement24h.success && measurement24h.history) {
-    				await this.persistHistory24h(station, measurement24h.history);
+					await this.persistHistory24h(station, measurement24h.history);
 					//console.log(`[worker] 24h measurements for station ${station}:`, JSON.stringify(measurement24h.history)	);
 				}
 			}
@@ -173,44 +173,42 @@ class Airquality extends utils.Adapter {
 		}
 	}
 
-
 	/**
-	 * Persists the 24h history for a station	
-	 * @param station 
-	 * @param history 
+	 * Persists the 24h history for a station
+	 
+	 * @param station Station Code
+	 * @param history 24h history data
 	 */
 	private async persistHistory24h(station: string, history: AirQualityHistory): Promise<void> {
-    	const id = `${station}.History24h`;
+		const id = `${station}.History24h`;
 
-    	await this.setObjectNotExistsAsync(id, {
-        	type: 'state',
-        	common: {
-            name: {
-  				"en": "24h History",
-  				"de": "24h Historie",
-  				"ru": "24-часовая история",
-  				"pt": "História 24h",
-  				"nl": "24 uur per dag geschiedenis",
-  				"fr": "24h History",
-  				"it": "Storia 24 ore",
-  				"es": "24h History",
-  				"pl": "Historia 24h",
-  				"uk": "24-годинна історія",
-  				"zh-cn": "24 小时历史"
+		await this.setObjectNotExistsAsync(id, {
+			type: 'state',
+			common: {
+				name: {
+					en: '24h History',
+					de: '24h Historie',
+					ru: '24-часовая история',
+					pt: 'História 24h',
+					nl: '24 uur per dag geschiedenis',
+					fr: '24h History',
+					it: 'Storia 24 ore',
+					es: '24h History',
+					pl: 'Historia 24h',
+					uk: '24-годинна історія',
+					'zh-cn': '24 小时历史',
+				},
+				type: 'string',
+				role: 'json',
+				read: true,
+				write: false,
 			},
-            type: 'string',
-            role: 'json',
-            read: true,
-            write: false,
-        	},
-        	native: {},
-    	});
+			native: {},
+		});
 
-   	 	await this.setState(id, JSON.stringify(history), true);
-    	this.log.debug(`[persistHistory24h] History gespeichert: ${id}`);
-}
-
-
+		await this.setState(id, JSON.stringify(history), true);
+		this.log.debug(`[persistHistory24h] History gespeichert: ${id}`);
+	}
 
 	/**
 	 * Persist the measurements
