@@ -6,7 +6,6 @@ exports.getMeasurements = getMeasurements;
 exports.getMeasurementsComp = getMeasurementsComp;
 exports.getMeasurements24h = getMeasurements24h;
 exports.formatUbaMeasurementTime = formatUbaMeasurementTime;
-const fs_1 = require("fs");
 const baseUrl = 'https://luftdaten.umweltbundesamt.de/api/air-data/v4/';
 //					https://luftdaten.umweltbundesamt.de/api/air-data/v4/doc
 /**
@@ -140,8 +139,6 @@ async function getMeasurements(stationCode) {
         const url = [baseUrl, urlSpec, urlStation].join('');
         //const url ="https://luftdaten.umweltbundesamt.de/api/air-data/v4/airquality/json?date_from=2026-10-20&time_from=1&date_to=2026-10-20&time_to=1&station=DENW431";
         //console.log('[getMeasurements] URL ', url);
-        await writeLog({ path: '/home/raschy/logs', file: 'airquality.log' }, `[getMeasurements] URL:  ${url}`);
-        //
         const response = await fetch(url, {
             method: 'GET',
             headers: {
@@ -154,8 +151,6 @@ async function getMeasurements(stationCode) {
             throw new Error(`[getMeasurements] HTTP-Fehler: ${response.status}`);
         }
         const measuresResponse = (await response.json());
-        await writeLog({ path: '/home/raschy/logs', file: 'airquality.log' }, `[getMeasurements] measuresResponse:  ${JSON.stringify(measuresResponse)}`);
-        //
         if (!measuresResponse ||
             typeof measuresResponse !== 'object' ||
             !measuresResponse.data ||
@@ -291,8 +286,6 @@ async function getMeasurements24h(stationCode) {
         const urlStation = await prepareQueryParameters24h(stationCode);
         const url = [baseUrl, urlSpec, urlStation].join('');
         //console.log('[getMeasurements24h] URL ', url);
-        await writeLog({ path: '/home/raschy/logs', file: 'airquality24h.log' }, `[getMeasurements24h] URL:  ${url}`);
-        //
         const response = await fetch(url, {
             method: 'GET',
             headers: {
@@ -306,8 +299,6 @@ async function getMeasurements24h(stationCode) {
         }
         //
         const measuresResponse = (await response.json());
-        await writeLog({ path: '/home/raschy/logs', file: 'airquality24h.log' }, `[getMeasurements24h] measuresResponse:  ${JSON.stringify(measuresResponse)}`);
-        //
         const history = parseMeasurements24h(measuresResponse);
         //console.log('[getMeasurements24h] History:', JSON.stringify(history, null, 2),);
         return { success: true, stationId: Object.keys(measuresResponse.data)[0], history };
@@ -431,7 +422,6 @@ async function prepareQueryParameters(stationCode) {
     if (stationCode.trim() !== '') {
         parameters.push(`station=${encodeURIComponent(stationCode)}`);
     }
-    await writeLog({ path: '/home/raschy/logs', file: 'airquality.log' }, `[prepareQueryParameters] Start: ${queryTime.toLocaleString()}, UBA-Datum: ${ubaDateStr}, UBA-Stunde: ${timeFrom}`);
     return parameters.join('&');
 }
 /**
@@ -460,138 +450,6 @@ async function prepareQueryParameters24h(stationCode) {
         `time_to=${formatHour(endTime)}`,
         `station=${encodeURIComponent(stationCode)}`,
     ].join('&');
-    await writeLog({ path: '/home/raschy/logs', file: 'airquality24h.log' }, `[prepareQueryParameters] Start: ${startTime.toLocaleString()}, Parameters: ${parameters}`);
     return parameters;
-}
-/*
-function v1_prepareQueryParameters(stationCode: string): string {
-    // Eine Stunde zurückrechnen
-    const queryTime = new Date(Date.now() - 60 * 60 * 1000);
-    //const queryTime = new Date(new Date(2026, 11, 7, 10, 5).getTime() - 60 * 60 * 1000); // Testdatum: 6. Dezember 2026, 00:05 Uhr
-
-    // Datum und Stunde des Abfragezeitpunkts
-    const year = queryTime.getFullYear();
-    const month = String(queryTime.getMonth() + 1).padStart(2, '0');
-    const day = String(queryTime.getDate()).padStart(2, '0');
-    const hour = queryTime.getHours();
-
-    // Debug-Ausgabe
-    console.log(
-        `[# prepareQueryParameters] Query time: ${queryTime.toLocaleString('de-DE')}, ` +
-            `Year: ${year}, Month: ${month}, Day: ${day}, Hour: ${hour}`,
-    );
-
-    // UBA-Stunde und gegebenenfalls UBA-Datum bestimmen
-    const ubaDate = new Date(queryTime);
-    const timeFrom = hour === 0 ? 24 : hour;
-
-    if (hour === 0) {
-        ubaDate.setDate(ubaDate.getDate() - 1);
-    }
-
-    // UBA-Datum formatieren
-    const ubaYear = ubaDate.getFullYear();
-    const ubaMonth = String(ubaDate.getMonth() + 1).padStart(2, '0');
-    const ubaDay = String(ubaDate.getDate()).padStart(2, '0');
-
-    const ubaDateStr = `${ubaYear}-${ubaMonth}-${ubaDay}`;
-
-    // Debug-Ausgabe
-    console.log(
-        `[# prepareQueryParameters] UBA date: ${ubaDate.toLocaleString('de-DE')}, ` +
-            `Year: ${ubaYear}, Month: ${ubaMonth}, Day: ${ubaDay}, Hour: ${timeFrom} ==> UBA date string: ${ubaDateStr}`,
-    );
-
-    // Parameter zusammenstellen
-    const parameters = [
-        `date_from=${ubaDateStr}`,
-        `time_from=${timeFrom}`,
-        `date_to=${ubaDateStr}`,
-        `time_to=${timeFrom}`,
-    ];
-
-    if (stationCode.trim() !== '') {
-        parameters.push(`station=${encodeURIComponent(stationCode)}`);
-    }
-
-    //console.log(        `[# prepareQueryParameters] UBA date: ${ubaDateStr}, UBA hour: ${timeFrom}`,    );
-
-    writeLog(
-        { path: '/home/raschy/logs', file: 'airquality.log' },
-        `[prepareQueryParameters] Start: ${queryTime.toLocaleString()}, UBA-Datum: ${ubaDateStr}, UBA-Stunde: ${timeFrom}`,
-    );
-
-    return parameters.join('&');
-}
-*/
-/**
- * Writes a log entry to a file.
- *
- * @param fileObj The file object containing the path and filename.
- * @param logEntry The log entry to write.
- */
-function writeLog(fileObj, logEntry) {
-    // Get the current date and time
-    const now = new Date();
-    const dateTime = now.toLocaleString('fr-CH'); // best format for log-entrys
-    // Format the log entry
-    const data = `${dateTime}\t${logEntry}\n`;
-    return appendDataToFile(fileObj, data);
-}
-/**
- *
- * @param fileObj The file object containing the path and filename.
- * @description Appends data to a file, creating the directory if it does not exist.
- * @returns A promise that resolves when the data has been appended.
- * @param data The data to append to the file.
- */
-async function appendDataToFile(fileObj, data) {
-    //console.log(`(f) checkDirectory ${JSON.stringify(fileObj)}`);
-    if (!fileObj.path.endsWith('/')) {
-        fileObj.path += '/';
-        //console.log(`"/" wurde an ${fileObj.path} angefügt.`);
-    }
-    //
-    try {
-        // Überprüfen und Verzeichnis erstellen, falls es nicht existiert
-        await fs_1.promises.mkdir(fileObj.path, { recursive: true });
-        // Daten an die Datei anhängen
-        const filename = fileObj.path + dynFilename(fileObj); //fileObj.file;
-        //console.log(`Filename: ${filename}`);
-        await fs_1.promises.appendFile(filename, data);
-        //console.log(`Daten wurden erfolgreich an die Datei ${filename} angehängt.`);
-    }
-    catch (error) {
-        if (error.code === 'EACCES') {
-            console.log('Zugriffsfehler: Sie haben keine Berechtigung zum Anhängen von Daten an die Datei.');
-        }
-        else if (error.code === 'ENOENT') {
-            console.log(`Datei oder Verzeichnis nicht gefunden: ${error.path}`);
-        }
-        else if (error.code === 'ENOTDIR') {
-            console.log(`Pfad ist kein Verzeichnis: ${error.path}`);
-        }
-        else {
-            console.log('Ein unbekannter Fehler ist aufgetreten:');
-        }
-    }
-    //console.log('Fertig');
-    //__________________________
-    // Dynamic filename for logfiles
-    function dynFilename(fileObj) {
-        const f = fileObj.file.split('.');
-        const dynFile = [f[0], '_', logDate4File(), '.', f[1]].join('');
-        return dynFile;
-    }
-    //
-    //__________________________
-    // Format date for logfiles
-    function logDate4File() {
-        const d = new Date();
-        const year = d.getFullYear() - 2000;
-        const month = (d.getMonth() + 1).toString().padStart(2, '0');
-        const day = d.getDate().toString().padStart(2, '0');
-        return `${year}${month}${day}`;
-    }
 }
 //# sourceMappingURL=api_calls.js.map
