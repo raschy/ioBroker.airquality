@@ -1,8 +1,21 @@
 {
   "common": {
     "name": "airquality",
-    "version": "0.1.7",
+    "version": "0.2.0",
     "news": {
+      "0.2.0": {
+        "en": "change to version 4\nData for 24 hours in a separate data point\nsome dependency updates",
+        "de": "Zu Version 4 wechseln\nDaten für 24 h in separatem Datenpunkt\neinige Abhängigkeitsupdates",
+        "ru": "перейти на версию 4\nДанные за 24 часа в отдельной точке данных\nнекоторые обновления зависимостей",
+        "pt": "mude à versão 4\nDados por 24 horas em um ponto separado\natualizações de dependências",
+        "nl": "overstap naar versie 4\nGegevens gedurende 24 uur in een apart datapunt\nenkele afhankelijkheidsupdates",
+        "fr": "passer à la version 4\nDonnées sur 24 heures dans un point séparé\ndes mises à jour de dépendance",
+        "it": "passare alla versione 4\nDati per 24 ore in un data point separato\naggiornamenti sulle dipendenze",
+        "es": "cambiar a la versión 4\nDatos de 24 horas en otro punto de datos\nalgunos cambios de dependencia",
+        "pl": "Zmiana na wersję 4\nDane przez 24 godziny w oddzielnym punkcie danych\nniektóre aktualizacje zależności",
+        "uk": "Перехід на версію 4\nДані за 24 години в окремій точці даних\nдеякі оновлення залежностей",
+        "zh-cn": "更改为版本 4\n在单独的数据点中显示 24 小时的数据\n一些依赖项更新"
+      },
       "0.1.7": {
         "en": "Station names visible again",
         "de": "Stationsnamen wieder sichtbar",
@@ -80,19 +93,6 @@
         "pl": "Gotowy do najnowszych badań",
         "uk": "Готовий для останніх і тестів",
         "zh-cn": "准备进行最新测试"
-      },
-      "0.1.1": {
-        "en": "Migration to ESLint 9 and @iobroker/eslint-config",
-        "de": "Migration auf ESLint 9 und @iobroker/eslint-config",
-        "ru": "Миграция в ESLint 9 и @iobroker/eslint-config",
-        "pt": "Migração para ESLint 9 e @iobroker/eslint-config",
-        "nl": "Migratie naar ESLint 9 en @iobroker/eslint-config",
-        "fr": "Migration vers ESLint 9 et @iobroker/eslint-config",
-        "it": "Migrazione a ESLint 9 e @iobroker/eslint-config",
-        "es": "Migración a ESLint 9 y @iobroker/eslint-config",
-        "pl": "Migracja do ESLint 9 i @ iobroker / eslint- config",
-        "uk": "Міграція на ESLint 9 і @iobroker/eslint-config",
-        "zh-cn": "迁移到 ESLint 9 和 @iobroster/eslint- config"
       }
     },
     "titleLang": {
