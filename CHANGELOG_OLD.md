@@ -1,4 +1,8 @@
 # Older changes
+## 0.1.4 (2024-12-16)
+
+- (raschy) Instructions for use in GUI added
+
 ## 0.1.3 (2024-12-12)
 
 - (raschy) inclusive deploy

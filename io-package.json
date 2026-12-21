@@ -1,8 +1,21 @@
 {
   "common": {
     "name": "airquality",
-    "version": "0.2.0",
+    "version": "0.2.1",
     "news": {
+      "0.2.1": {
+        "en": "Data for 24 hours, error fixed\nTest without macOS",
+        "de": "Daten für 24 h, Fehler behoben\nTest ohne macOS",
+        "ru": "Данные за 24 часа, ошибка исправлена\nТест без macOS",
+        "pt": "Dados de 24h, erro fixo\nTeste sem macOS",
+        "nl": "Gegevens gedurende 24 uur, fout opgelost\nTest zonder MacOS",
+        "fr": "Données de 24 heures, erreur corrigée\nTestez sans macOS",
+        "it": "Dati per 24 ore, errore fisso\nTest senza macOS",
+        "es": "Datos de 24 horas, error corregido\nProbar sin macOS",
+        "pl": "Dane przez 24 godziny, błąd naprawiony\nTestuj bez macOS",
+        "uk": "Дані за 24 години, виправлена помилка\nТест без macOS",
+        "zh-cn": "24 小时的数据，错误已修复\n不使用 macOS 进行测试"
+      },
       "0.2.0": {
         "en": "change to version 4\nData for 24 hours in a separate data point\nsome dependency updates",
         "de": "Zu Version 4 wechseln\nDaten für 24 h in separatem Datenpunkt\neinige Abhängigkeitsupdates",
@@ -80,19 +93,6 @@
         "pl": "rozmieszczenie integracyjne",
         "uk": "інклюзивне розгортання",
         "zh-cn": "包容性部署"
-      },
-      "0.1.2": {
-        "en": "Ready for latest and tests",
-        "de": "Bereit für neueste und Tests",
-        "ru": "Готовы к последним и испытаниям",
-        "pt": "Pronto para testes mais recentes",
-        "nl": "Klaar voor laatste tests",
-        "fr": "Prêt pour les derniers essais",
-        "it": "Pronti per gli ultimi e i test",
-        "es": "Listo para las últimas y pruebas",
-        "pl": "Gotowy do najnowszych badań",
-        "uk": "Готовий для останніх і тестів",
-        "zh-cn": "准备进行最新测试"
       }
     },
     "titleLang": {

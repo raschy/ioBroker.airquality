@@ -39,11 +39,10 @@ You can check other adapters for examples or ask in the developer community. Usi
 	Placeholder for the next version (at the beginning of the line):
 	### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 0.2.1 (2026-12-21)
 
 - (raschy) Data for 24 hours, error fixed
 - (raschy) Test without macOS
-
 
 ### 0.2.0 (2026-12-20)
 
@@ -66,10 +65,6 @@ You can check other adapters for examples or ask in the developer community. Usi
 - (raschy) Supplementary data points i18n
 - (raschy) Data point type corrected 
 - (raschy) @iobroker/adapter-core 3.2.3 is recommended
-
-### 0.1.4 (2024-12-16)
-
-- (raschy) Instructions for use in GUI added
 
 [Older changelogs can be found there](CHANGELOG_OLD.md)
 
