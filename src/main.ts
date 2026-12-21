@@ -158,7 +158,6 @@ class Airquality extends utils.Adapter {
 				const measurement24h = await getMeasurements24h(station);
 				if (measurement24h.success && measurement24h.history) {
 					await this.persistHistory24h(station, measurement24h.history);
-					//console.log(`[worker] 24h measurements for station ${station}:`, JSON.stringify(measurement24h.history)	);
 				}
 			}
 			// 4. Daten erfolgreich abgerufen

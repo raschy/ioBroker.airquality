@@ -39,6 +39,11 @@ You can check other adapters for examples or ask in the developer community. Usi
 	Placeholder for the next version (at the beginning of the line):
 	### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+
+- (raschy) Data for 24 hours in a separate data point
+
+
 ### 0.2.0 (2026-12-20)
 
 - (raschy) change to version 4

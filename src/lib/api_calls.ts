@@ -334,8 +334,16 @@ export async function getMeasurements24h(stationCode: string): Promise<AirQualit
 		//
 		const measuresResponse = (await response.json()) as AirDataApiResponse<AirQualityData>;
 		const history = parseMeasurements24h(measuresResponse);
-		//console.log('[getMeasurements24h] History:', JSON.stringify(history, null, 2),);
-
+		/*
+		const stationId = Object.keys(measuresResponse.data)[0];
+		const measurements = measuresResponse.data[stationId];
+		console.log('[getMeasurements24h] URL:', url);
+		console.log('[getMeasurements24h] Anzahl Messungen:', Object.keys(measurements).length);
+		console.log(
+    		'[getMeasurements24h] Zeitpunkte:',
+    		Object.values(measurements).map((measurement) => measurement[0]),
+		);
+		*/
 		return { success: true, stationId: Object.keys(measuresResponse.data)[0], history };
 	} catch (error) {
 		console.error('Error when calling up the measured values:', error);
@@ -362,7 +370,7 @@ function parseMeasurements24h(response: AirDataApiResponse<AirQualityData>): Air
 
 		for (const measurement of Object.values(measurements)) {
 			for (let i = 3; i < measurement.length; i++) {
-				const component = measurement[i] as unknown as AirQualityFromComponent;
+				const component = measurement[i] as AirQualityFromComponent;
 				componentIds.add(component[0]);
 			}
 		}
@@ -373,13 +381,15 @@ function parseMeasurements24h(response: AirDataApiResponse<AirQualityData>): Air
 			result[componentId] = [];
 		}
 
-		for (const [measurement] of Object.entries(measurements)) {
+		for (const [, measurement] of Object.entries(measurements)) {
 			const measureEnd = measurement[0];
+			//console.log(`[parseMeasurements24h] Measure start: ${measureStart}, Measure end: ${measureEnd}, Measurement:`, measurement);
+
 			for (const componentId of componentIds) {
 				let componentValue: number | null = null;
 
 				for (let i = 3; i < measurement.length; i++) {
-					const component = measurement[i] as unknown as AirQualityFromComponent;
+					const component = measurement[i] as AirQualityFromComponent;
 
 					if (component[0] === componentId) {
 						componentValue = component[1];
