@@ -41,7 +41,8 @@ You can check other adapters for examples or ask in the developer community. Usi
 -->
 ### **WORK IN PROGRESS**
 
-- (raschy) Data for 24 hours in a separate data point
+- (raschy) Data for 24 hours, error fixed
+- (raschy) Test without macOS
 
 
 ### 0.2.0 (2026-12-20)
