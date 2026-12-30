@@ -39,6 +39,12 @@ You can check other adapters for examples or ask in the developer community. Usi
 	Placeholder for the next version (at the beginning of the line):
 	### **WORK IN PROGRESS**
 -->
+
+### **WORK IN PROGRESS**
+
+- (raschy) Built-in chart showing 24-hour history
+
+
 ### 0.2.1 (2026-12-21)
 
 - (raschy) Data for 24 hours, error fixed
@@ -72,7 +78,7 @@ You can check other adapters for examples or ask in the developer community. Usi
 
 MIT License
 
-Copyright (c) 2024-2026 raschy <raschy@gmx.de>
+Copyright (c) 2024-2027 raschy <raschy@gmx.de>
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
