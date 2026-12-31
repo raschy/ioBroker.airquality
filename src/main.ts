@@ -25,6 +25,7 @@ class Airquality extends utils.Adapter {
 			useFormatDate: true,
 		});
 		this.on('ready', this.onReady.bind(this));
+		this.on('message', this.onMessage.bind(this));
 		this.on('unload', this.onUnload.bind(this));
 	}
 	stationList: Stations = {};
@@ -72,6 +73,45 @@ class Airquality extends utils.Adapter {
 		}
 
 		await this.controller();
+	}
+
+	/**
+	 * Handles incoming messages from other adapters or the ioBroker system.
+	 *
+	 * @param obj The message object containing command and callback information.
+	 * @returns A promise resolving when the message is handled.
+	 */
+	private async onMessage(obj: any): Promise<void> {
+		//Debugging: Log the received message for debugging purposes
+		this.log.info(
+			`[onMessage] Nachricht empfangen: ${JSON.stringify({
+				command: obj?.command,
+				from: obj?.from,
+				callback: !!obj?.callback,
+			})}`,
+		);
+
+		if (!obj.callback) {
+			return;
+		}
+
+		// Hier ermitteln wir später die Web-Instanzen.
+
+		if (obj.command === 'getWebInstances') {
+			const result = await this.getObjectViewAsync('system', 'instance', {
+				startkey: 'system.adapter.web.',
+				endkey: 'system.adapter.web.\u9999',
+			});
+
+			const options = result.rows.map(row => ({
+				value: row.id.replace('system.adapter.', ''),
+				label: row.id.replace('system.adapter.', ''),
+			}));
+
+			options.unshift({ value: 'internal', label: 'Interner Webserver' });
+
+			this.sendTo(obj.from, obj.command, options, obj.callback);
+		}
 	}
 
 	/**
@@ -152,6 +192,7 @@ class Airquality extends utils.Adapter {
 	async worker(): Promise<boolean> {
 		const selectedStations = this.config.stations;
 		this.log.info(`[worker] Attempting to call data from the selected stations: ${selectedStations}`);
+		await this.initializeStations(); // create channels for each station
 		//
 		let success = false;
 
@@ -384,11 +425,13 @@ class Airquality extends utils.Adapter {
 		const timeEndAdjusted = formatUbaMeasurementTime(payload.measurementTime);
 		//console.log(`[parseData] Adjusted measurement time: ${timeEndAdjusted}`);
 		//
-		await this.createObject(
+
+		/*		await this.createObject(
 			this.stationList[stationId].code,
 			this.stationList[stationId].city,
 			this.stationList[stationId].street,
 		);
+*/
 		//
 		for (const item of Object.keys(payload.measurementValues)) {
 			const measurement = payload.measurementValues[item];
@@ -409,22 +452,35 @@ class Airquality extends utils.Adapter {
 		return;
 	}
 
+	private async initializeStations(): Promise<void> {
+		for (const stationId of this.config.stations) {
+			const station = Object.values(this.stationList).find(entry => entry.code === stationId);
+
+			if (!station) {
+				this.log.warn(`[initializeStations] Station ${stationId} nicht in der UBA-Stationsliste gefunden.`);
+				continue;
+			}
+
+			await this.createObject(station.code, station.city, station.street);
+		}
+	}
+
 	/**
-	 * Create a folder for station
+	 * Create a channel for station
 	 *
 	 * @param station Station Code
 	 * @param description Station City
 	 * @param location Station Street
 	 */
 	async createObject(station: string, description: string, location: string): Promise<void> {
-		const dp_Folder = this.removeInvalidCharacters(station);
+		const dp_Channel = this.removeInvalidCharacters(station);
 		//
-		if (await this.objectExists(dp_Folder)) {
+		if (await this.objectExists(dp_Channel)) {
 			return;
 		}
 		//
-		await this.setObjectNotExists(dp_Folder, {
-			type: 'folder',
+		await this.setObjectNotExists(dp_Channel, {
+			type: 'channel',
 			common: {
 				name: {
 					en: 'Measurements from station',

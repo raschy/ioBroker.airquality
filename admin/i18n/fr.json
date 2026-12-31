@@ -7,5 +7,8 @@
     "station_nonvalid_text": "texte non valide de la station",
     "stations": "gares",
     "stations_to_be_monitored": "stations à surveiller",
+    "webserver": "serveur Web",
+    "webserver_instance": "instance de serveur Web",
+    "webserver_port": "port du serveur Web",
     "wrong_item_in_stations": "mauvais article dans les stations"
 }

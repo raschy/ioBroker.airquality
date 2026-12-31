@@ -141,6 +141,7 @@
     "extIcon": "https://raw.githubusercontent.com/raschy/ioBroker.airquality/main/admin/airquality.png",
     "readme": "https://github.com/raschy/ioBroker.airquality/blob/main/README.md",
     "loglevel": "info",
+    "messagebox": true,
     "tier": 3,
     "mode": "daemon",
     "allowInit": true,
@@ -165,7 +166,9 @@
     ]
   },
   "native": {
-    "stations": ""
+    "stations": "",
+    "webInstance": "internal",
+    "webPort": 8095
   },
   "objects": [],
   "instanceObjects": [

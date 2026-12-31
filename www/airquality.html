@@ -282,9 +282,9 @@
 
       stations = objects
         .filter(obj =>
-          obj._id?.startsWith(`${BASE_ID}.`) &&
-          obj.type === 'folder' &&
-          obj.common?.desc
+          	obj._id?.startsWith(`${BASE_ID}.`) &&
+          	(obj.type === 'folder' || obj.type === 'channel') &&
+		  	obj.common?.desc
         )
         .map(obj => {
           const stationId = obj._id.substring(BASE_ID.length + 1);

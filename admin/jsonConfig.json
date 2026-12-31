@@ -1,64 +1,109 @@
 {
 	"i18n": true,
-	"type": "panel",
+	"type": "tabs",
 	"items": {
-		"_header": {
-			"type": "header",
-			"text": "stations",
-			"size": 1
-		},
 		"stations": {
-			"type": "chips",
-			"help": "stations_to_be_monitored",
-			"xs": 12,
-			"sm": 12,
-			"md": 12,
-			"lg": 12,
-			"xl": 12,
-			"newLine": false
+			"type": "panel",
+			"label": "stations",
+			"items": {
+				"_header": {
+					"type": "header",
+					"text": "stations",
+					"size": 1
+				},
+				"stations": {
+					"type": "chips",
+					"help": "stations_to_be_monitored",
+					"xs": 12,
+					"sm": 12,
+					"md": 12,
+					"lg": 12,
+					"xl": 12,
+					"newLine": false
+				},
+				"operatingInstructions": {
+					"type": "staticText",
+					"label": "instructionManual",
+					"style": {
+						"color": "green",
+						"fontSize": 16
+					},
+					"xs": 12,
+					"sm": 12,
+					"md": 6,
+					"lg": 6,
+					"xl": 6,
+					"newLine": true
+				},
+				"operatingInstructions2": {
+					"type": "staticText",
+					"label": "instructionAutodetekt",
+					"style": {
+						"color": "green",
+						"fontSize": 16
+					},
+					"xs": 12,
+					"sm": 12,
+					"md": 6,
+					"lg": 4,
+					"xl": 4,
+					"newLine": true
+				},
+				"_stationsError": {
+					"type": "staticText",
+					"text": "wrong_item_in_stations",
+					"style": {
+						"color": "red",
+						"fontSize": 24
+					},
+					"hidden": "!data.stations || data.stations.length === 0 || data.stations.every(station => /^DE[A-Z]{2}[0-9]{3}$/.test(station))",
+					"xs": 12,
+					"sm": 12,
+					"md": 6,
+					"lg": 4,
+					"xl": 4,
+					"newLine": true
+				}
+			}
 		},
-		"operatingInstructions": {
-			"type": "staticText",
-			"label": "instructionManual",
-			"style": {
-				"color": "green",
-				"fontSize": 16
-			},
-			"xs": 12,
-			"sm": 12,
-			"md": 6,
-			"lg": 6,
-			"xl": 6,
-			"newLine": true
-		},
-		"operatingInstructions2": {
-			"type": "staticText",
-			"label": "instructionAutodetekt",
-			"style": {
-				"color": "green",
-				"fontSize": 16
-			},
-			"xs": 12,
-			"sm": 12,
-			"md": 6,
-			"lg": 4,
-			"xl": 4,
-			"newLine": true
-		},
-		"_stationsError": {
-			"type": "staticText",
-			"text": "wrong_item_in_stations",
-			"style": {
-				"color": "red",
-				"fontSize": 24
-			},
-			"hidden": "!data.stations || data.stations.length === 0 || data.stations.every(station => /^DE[A-Z]{2}[0-9]{3}$/.test(station))",
-			"xs": 12,
-			"sm": 12,
-			"md": 6,
-			"lg": 4,
-			"xl": 4,
-			"newLine": true
+ 		"webserver": {
+			"type": "panel",
+			"label": "webserver",
+			"items": {
+				"_header": {
+					"type": "header",
+					"text": "webserver",
+					"size": 1
+				},
+				"webInstance": {
+					"type": "selectSendTo",
+					"label": "webserver_instance",
+					"command": "getWebInstances",
+					"noTranslation": true,
+					"manual": false,
+					"xs": 12,
+					"sm": 12,
+					"md": 6,
+					"lg": 6,
+					"xl": 6,
+					"newLine": true
+				},
+				"webPort": {
+					"type": "number",
+					"label": "webserver_port",
+					"default": 8095,
+					"min": 1024,
+					"max": 65535,
+					"hidden": "data.webInstance !== 'internal'",
+					"xs": 12,
+					"sm": 12,
+					"md": 6,
+					"lg": 6,
+					"xl": 6,
+					"newLine": true
+				}
+			}
 		}
 	}
 }
+

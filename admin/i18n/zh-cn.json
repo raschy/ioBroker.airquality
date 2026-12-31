@@ -7,5 +7,8 @@
     "station_nonvalid_text": "电台无效文本",
     "stations": "车站",
     "stations_to_be_monitored": "待监测站",
+    "webserver": "网络服务器",
+    "webserver_instance": "网络服务器实例",
+    "webserver_port": "网络服务器端口",
     "wrong_item_in_stations": "车站内的物品有误"
 }

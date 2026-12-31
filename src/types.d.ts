@@ -118,3 +118,8 @@ type AirQuality24hResult = {
 	stationId?: string;
 	history?: AirQualityHistory;
 };
+
+type AirqualityConfig = {
+	webInstance: string;
+	webPort: number;
+};

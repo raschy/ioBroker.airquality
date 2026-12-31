@@ -5,17 +5,23 @@ import * as os from 'node:os';
 import type { Server as HttpServer } from 'node:http';
 import { Server as SocketIOServer } from 'socket.io';
 
+type WebConfig = {
+	webInstance: string;
+	webPort: number;
+};
+
 export class WebManager {
 	private readonly adapter: InstanceType<typeof utils.Adapter>;
+	private readonly config: WebConfig;
 
 	private server?: HttpServer;
-	private readonly defaultPort = 8095;
 	private io?: SocketIOServer;
 
 	private subscriptions = new Map<string, Set<string>>();
 
 	public constructor(adapter: InstanceType<typeof utils.Adapter>) {
 		this.adapter = adapter;
+		this.config = adapter.config as unknown as WebConfig;
 	}
 
 	/**
@@ -25,36 +31,54 @@ export class WebManager {
 	 */
 	public async start(): Promise<void> {
 		try {
-			const result = await this.adapter.getObjectViewAsync('system', 'instance', {
-				startkey: 'system.adapter.web.',
-				endkey: 'system.adapter.web.\u9999',
-			});
+			// Interner Webserver ausgewählt
+			if (this.config.webInstance === 'internal') {
+				this.adapter.log.info('[WebManager] Interner Webserver ausgewählt.');
 
-			const webInstances = result.rows;
-			webInstances.length = 0; // Clear the array to simulate no web instances found
-			if (webInstances.length === 0) {
-				this.adapter.log.info('[WebManager] Keine Web-Instanz gefunden.');
-				await this.startOwnServer(); // Start own server if no web instance is found
+				await this.startOwnServer();
+
+				const host = this.getHostAddress();
+				const url = `http://${host}:${this.config.webPort}/airquality.html`;
+
+				await this.createUrlState(url);
+
+				this.adapter.log.info(`[WebManager] Webseite: ${url}`);
 				return;
 			}
 
-			const webInstance = webInstances[0];
-			//this.adapter.log.info(`[WebManager] Web-Konfiguration: ${JSON.stringify(webInstance.value?.native)}`);
-			//this.adapter.log.info(`[WebManager] Web-Instanz gefunden: ${webInstance.id}`);
+			// Gewählte Web-Instanz ermitteln
+			const instanceId = `system.adapter.${this.config.webInstance}`;
+
+			const webInstance = await this.adapter.getForeignObjectAsync(instanceId);
+
+			if (!webInstance) {
+				throw new Error(`Die ausgewählte Web-Instanz ${this.config.webInstance} wurde nicht gefunden.`);
+			}
+
+			const native = webInstance.native;
 
 			const host = this.getHostAddress();
-			this.adapter.log.debug(`[WebManager] Host-Adresse: ${host}`);
-			const webPath = this.getWebPath(webInstance.value.native);
-			this.adapter.log.debug(`[WebManager] Web-Pfad: ${webPath}`);
+			const webPath = this.getWebPath(native);
 
-			const protocol = webInstance.value.native.secure ? 'https' : 'http';
-			const port = webInstance.value.native.port;
-			const url = `${protocol}://${host}:${port}${webPath}`;
+			const protocol = native.secure ? 'https' : 'http';
+			const url = `${protocol}://${host}:${native.port}${webPath}`;
+
+			this.adapter.log.info(
+				`[WebManager] Web-Konfiguration: ${JSON.stringify({
+					rootPath: native.rootPath,
+					port: native.port,
+					secure: native.secure,
+					bind: native.bind,
+					publicUrl: native.publicUrl,
+				})}`,
+			);
+
 			await this.createUrlState(url);
+			await this.installWebPage();
+
+			this.adapter.log.info(`[WebManager] Installierter Webpfad: ${webPath}`);
 
 			this.adapter.log.info(`[WebManager] Webseite: ${url}`);
-
-			await this.installWebPage();
 		} catch (error) {
 			this.adapter.log.error(`[WebManager] Fehler beim Start: ${String(error)}`);
 		}
@@ -65,6 +89,7 @@ export class WebManager {
 
 		const server = http.createServer(async (req, res) => {
 			const pathname = new URL(req.url ?? '/', 'http://localhost').pathname;
+			this.adapter.log.info(`[WebManager] HTTP-Anfrage: ${req.method} ${req.url}`);
 
 			// Socket.IO-Anfragen übernimmt der Socket.IO-Server.
 			if (pathname.startsWith('/socket.io/')) {
@@ -77,10 +102,16 @@ export class WebManager {
 					const pattern = decodeURIComponent(pathname.substring('/object/'.length));
 
 					const folders = await this.adapter.getForeignObjectsAsync(pattern, 'folder');
-
+					const devices = await this.adapter.getForeignObjectsAsync(pattern, 'device');
+					const channels = await this.adapter.getForeignObjectsAsync(pattern, 'channel');
 					const states = await this.adapter.getForeignObjectsAsync(pattern, 'state');
 
-					const objects = [...Object.values(folders), ...Object.values(states)];
+					const objects = [
+						...Object.values(folders),
+						...Object.values(devices),
+						...Object.values(channels),
+						...Object.values(states),
+					];
 
 					res.writeHead(200, {
 						'Content-Type': 'application/json; charset=utf-8',
@@ -232,8 +263,8 @@ export class WebManager {
 
 		//
 		// HTTP-Server starten
-		server.listen(this.defaultPort, () => {
-			this.adapter.log.info(`[WebManager] Eigener Webserver gestartet auf Port ${this.defaultPort}`);
+		server.listen(this.config.webPort, () => {
+			this.adapter.log.info(`[WebManager] Eigener Webserver gestartet auf Port ${this.config.webPort}`);
 		});
 
 		server.on('error', error => {
@@ -263,6 +294,7 @@ export class WebManager {
 			this.adapter.log.error(`[installWebPage] Error while providing the website: ${String(error)}`);
 		}
 	}
+
 	/**
 	 * Creates a state to store the URL of the web page
 	 *
@@ -343,6 +375,7 @@ export class WebManager {
 	 */
 	private getWebPath(native: any): string {
 		const rootPath = (native.rootPath || '').replace(/^\/|\/$/g, '');
-		return `/${[rootPath, 'airquality.html'].filter(Boolean).join('/')}`;
+
+		return `/${[rootPath, 'web', 'airquality.html'].filter(Boolean).join('/')}`;
 	}
 }

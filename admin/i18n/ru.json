@@ -7,5 +7,8 @@
     "station_nonvalid_text": "недопустимый текст станции",
     "stations": "станции",
     "stations_to_be_monitored": "станции, подлежащие мониторингу",
+    "webserver": "веб-сервер",
+    "webserver_instance": "экземпляр веб-сервера",
+    "webserver_port": "порт веб-сервера",
     "wrong_item_in_stations": "неправильный товар на станциях"
 }

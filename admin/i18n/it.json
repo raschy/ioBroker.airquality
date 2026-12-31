@@ -7,5 +7,8 @@
     "station_nonvalid_text": "testo non valido della stazione",
     "stations": "stazioni",
     "stations_to_be_monitored": "stazioni da monitorare",
+    "webserver": "server web",
+    "webserver_instance": "istanza del server web",
+    "webserver_port": "porta del server web",
     "wrong_item_in_stations": "articolo sbagliato nelle stazioni"
 }

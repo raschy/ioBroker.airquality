@@ -38,12 +38,13 @@ const os = __importStar(require("node:os"));
 const socket_io_1 = require("socket.io");
 class WebManager {
     adapter;
+    config;
     server;
-    defaultPort = 8095;
     io;
     subscriptions = new Map();
     constructor(adapter) {
         this.adapter = adapter;
+        this.config = adapter.config;
     }
     /**
      * Starts the web manager
@@ -52,30 +53,38 @@ class WebManager {
      */
     async start() {
         try {
-            const result = await this.adapter.getObjectViewAsync('system', 'instance', {
-                startkey: 'system.adapter.web.',
-                endkey: 'system.adapter.web.\u9999',
-            });
-            const webInstances = result.rows;
-            webInstances.length = 0; // Clear the array to simulate no web instances found
-            if (webInstances.length === 0) {
-                this.adapter.log.info('[WebManager] Keine Web-Instanz gefunden.');
-                await this.startOwnServer(); // Start own server if no web instance is found
+            // Interner Webserver ausgewählt
+            if (this.config.webInstance === 'internal') {
+                this.adapter.log.info('[WebManager] Interner Webserver ausgewählt.');
+                await this.startOwnServer();
+                const host = this.getHostAddress();
+                const url = `http://${host}:${this.config.webPort}/airquality.html`;
+                await this.createUrlState(url);
+                this.adapter.log.info(`[WebManager] Webseite: ${url}`);
                 return;
             }
-            const webInstance = webInstances[0];
-            //this.adapter.log.info(`[WebManager] Web-Konfiguration: ${JSON.stringify(webInstance.value?.native)}`);
-            //this.adapter.log.info(`[WebManager] Web-Instanz gefunden: ${webInstance.id}`);
+            // Gewählte Web-Instanz ermitteln
+            const instanceId = `system.adapter.${this.config.webInstance}`;
+            const webInstance = await this.adapter.getForeignObjectAsync(instanceId);
+            if (!webInstance) {
+                throw new Error(`Die ausgewählte Web-Instanz ${this.config.webInstance} wurde nicht gefunden.`);
+            }
+            const native = webInstance.native;
             const host = this.getHostAddress();
-            this.adapter.log.debug(`[WebManager] Host-Adresse: ${host}`);
-            const webPath = this.getWebPath(webInstance.value.native);
-            this.adapter.log.debug(`[WebManager] Web-Pfad: ${webPath}`);
-            const protocol = webInstance.value.native.secure ? 'https' : 'http';
-            const port = webInstance.value.native.port;
-            const url = `${protocol}://${host}:${port}${webPath}`;
+            const webPath = this.getWebPath(native);
+            const protocol = native.secure ? 'https' : 'http';
+            const url = `${protocol}://${host}:${native.port}${webPath}`;
+            this.adapter.log.info(`[WebManager] Web-Konfiguration: ${JSON.stringify({
+                rootPath: native.rootPath,
+                port: native.port,
+                secure: native.secure,
+                bind: native.bind,
+                publicUrl: native.publicUrl,
+            })}`);
             await this.createUrlState(url);
-            this.adapter.log.info(`[WebManager] Webseite: ${url}`);
             await this.installWebPage();
+            this.adapter.log.info(`[WebManager] Installierter Webpfad: ${webPath}`);
+            this.adapter.log.info(`[WebManager] Webseite: ${url}`);
         }
         catch (error) {
             this.adapter.log.error(`[WebManager] Fehler beim Start: ${String(error)}`);
@@ -85,6 +94,7 @@ class WebManager {
         const http = await import('node:http');
         const server = http.createServer(async (req, res) => {
             const pathname = new URL(req.url ?? '/', 'http://localhost').pathname;
+            this.adapter.log.info(`[WebManager] HTTP-Anfrage: ${req.method} ${req.url}`);
             // Socket.IO-Anfragen übernimmt der Socket.IO-Server.
             if (pathname.startsWith('/socket.io/')) {
                 return;
@@ -94,8 +104,15 @@ class WebManager {
                 try {
                     const pattern = decodeURIComponent(pathname.substring('/object/'.length));
                     const folders = await this.adapter.getForeignObjectsAsync(pattern, 'folder');
+                    const devices = await this.adapter.getForeignObjectsAsync(pattern, 'device');
+                    const channels = await this.adapter.getForeignObjectsAsync(pattern, 'channel');
                     const states = await this.adapter.getForeignObjectsAsync(pattern, 'state');
-                    const objects = [...Object.values(folders), ...Object.values(states)];
+                    const objects = [
+                        ...Object.values(folders),
+                        ...Object.values(devices),
+                        ...Object.values(channels),
+                        ...Object.values(states),
+                    ];
                     res.writeHead(200, {
                         'Content-Type': 'application/json; charset=utf-8',
                         'Cache-Control': 'no-store',
@@ -216,8 +233,8 @@ class WebManager {
         });
         //
         // HTTP-Server starten
-        server.listen(this.defaultPort, () => {
-            this.adapter.log.info(`[WebManager] Eigener Webserver gestartet auf Port ${this.defaultPort}`);
+        server.listen(this.config.webPort, () => {
+            this.adapter.log.info(`[WebManager] Eigener Webserver gestartet auf Port ${this.config.webPort}`);
         });
         server.on('error', error => {
             this.adapter.log.error(`[WebManager] HTTP-Server-Fehler: ${error.message}`);
@@ -317,7 +334,7 @@ class WebManager {
      */
     getWebPath(native) {
         const rootPath = (native.rootPath || '').replace(/^\/|\/$/g, '');
-        return `/${[rootPath, 'airquality.html'].filter(Boolean).join('/')}`;
+        return `/${[rootPath, 'web', 'airquality.html'].filter(Boolean).join('/')}`;
     }
 }
 exports.WebManager = WebManager;
