@@ -1,0 +1,701 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Airquality – 24h-Verlauf</title>
+
+  <!-- Externe Bibliotheken -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="/socket.io/socket.io.js"></script>
+
+  <!-- CSS -->
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #17212b;
+      background: #f3f6f8;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+    }
+
+    .page {
+      width: min(1050px, calc(100% - 32px));
+      margin: 38px auto;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 20px;
+      margin-bottom: 24px;
+    }
+
+    .eyebrow {
+      margin: 0 0 8px;
+      color: #607080;
+      font-size: .78rem;
+      font-weight: 700;
+      letter-spacing: .09em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(1.7rem, 4vw, 2.35rem);
+    }
+
+    .subtitle {
+      margin: 7px 0 0;
+      color: #607080;
+    }
+
+    .status {
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: #e5eaf0;
+      color: #44515e;
+      font-size: .85rem;
+      white-space: nowrap;
+    }
+
+    .status.online {
+      background: #dcfce7;
+      color: #166534;
+    }
+
+    .status.offline {
+      background: #fee2e2;
+      color: #991b1b;
+    }
+
+    .panel {
+      padding: 24px;
+      border: 1px solid #e1e7ec;
+      border-radius: 16px;
+      background: white;
+      box-shadow: 0 8px 28px #24364b0d;
+    }
+
+    .chart-heading {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+    }
+
+    #station-title {
+      margin: 0 0 16px;
+      font-size: 1.1rem;
+      font-weight: 600;
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 1.35rem;
+    }
+
+    .chart-heading p {
+      margin: 5px 0 0;
+      color: #687887;
+      font-size: .9rem;
+    }
+
+    .latest {
+      text-align: right;
+    }
+
+    .latest span {
+      display: block;
+      font-size: 2rem;
+      font-weight: 700;
+      line-height: 1.1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .latest small {
+      color: #687887;
+    }
+
+    .chart-wrap {
+      position: relative;
+      height: 360px;
+      margin-top: 20px;
+    }
+
+    footer {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 14px;
+      color: #71808e;
+      font-size: .8rem;
+    }
+
+    .message {
+      color: #607080;
+      font-size: .9rem;
+    }
+
+    @media(max-width: 600px) {
+      .page {
+        width: min(100% - 20px, 1050px);
+        margin: 20px auto;
+      }
+
+      .panel {
+        padding: 16px;
+      }
+
+      .chart-wrap {
+        height: 280px;
+      }
+
+      .header {
+        align-items: flex-start;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="page">
+
+    <header class="header">
+      <div>
+        <p class="eyebrow">ioBroker · Airquality</p>
+        <h1>24-Stunden-Verlauf</h1>
+        <p id="station-subtitle" class="subtitle">Messstation</p>
+      </div>
+      <div id="connection" class="status">Lade Daten …</div>
+    </header>
+
+    <section class="panel">
+
+      <div class="chart-heading">
+        <div>
+          <h3 id="station-title">Messstation</h3>
+          <h2 id="component-title">PM₂,₅</h2>
+          <p id="component-description">
+            Feinstaub · Komponenten-ID 9 · µg/m³
+          </p>
+        </div>
+
+        <div class="latest">
+          <span id="latest-value">–</span>
+          <small>Letzter Messwert</small>
+        </div>
+      </div>
+
+      <div class="chart-wrap">
+        <canvas
+          id="history-chart"
+          aria-label="PM2,5 Verlauf der letzten 24 Stunden">
+        </canvas>
+      </div>
+
+      <footer>
+        <span id="updated">Warte auf Messdaten …</span>
+        <span id="point-count"></span>
+      </footer>
+
+    </section>
+
+    <p id="message" class="message">Lese Datenpunkt …</p>
+
+  </main>
+
+  <!-- JavaScript -->
+  <script>
+    'use strict';
+
+    // --------------------------------------------------
+    // Konfiguration
+    // --------------------------------------------------
+
+    const BASE_ID = 'airquality.0';
+
+    let selectedStation = '';
+    let STATE_ID = `${BASE_ID}.${selectedStation}.History24h`;
+
+    const COMPONENTS = {
+      '1': { label: 'PM₁₀ – Feinstaub', color: '#2878b5' },
+      '3': { label: 'Ozon (O₃)', color: '#d58a27' },
+      '4': { label: 'Schwefeldioxid (SO₂)', color: '#8465b5' },
+      '5': { label: 'Stickstoffdioxid (NO₂)', color: '#c34c4c' },
+      '9': { label: 'PM₂,₅ – Feinstaub', color: '#16845b' }
+    };
+
+    let chart;
+    let socket;
+    let lastState = null;
+    let previousStateId = null;
+    let selectedComponent = '9';
+    let stations = [];
+
+    const statusEl = document.getElementById('connection');
+    const messageEl = document.getElementById('message');
+
+    // --------------------------------------------------
+    // Status und Meldungen
+    // --------------------------------------------------
+
+    function setStatus(ok, text) {
+      statusEl.textContent = text;
+      statusEl.classList.toggle('online', ok);
+      statusEl.classList.toggle('offline', !ok);
+    }
+
+    function showMessage(text) {
+      messageEl.textContent = text;
+    }
+
+    // --------------------------------------------------
+    // Stationsliste laden
+    // --------------------------------------------------
+
+    async function loadStations() {
+      const url = `/object/${BASE_ID}.*?type=all`;
+
+      const response = await fetch(url, {
+        method: 'GET',
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: { Accept: 'application/json' }
+      });
+
+      if (!response.ok) {
+        throw new Error(
+          `Stationsabfrage fehlgeschlagen: HTTP ${response.status}`
+        );
+      }
+
+      const objects = await response.json();
+
+      stations = objects
+        .filter(obj =>
+          obj._id?.startsWith(`${BASE_ID}.`) &&
+          obj.type === 'folder' &&
+          obj.common?.desc
+        )
+        .map(obj => {
+          const stationId = obj._id.substring(BASE_ID.length + 1);
+
+          return {
+            id: stationId,
+            name: obj.common.desc,
+            label: `${obj.common.desc} (${stationId})`,
+            historyId: `${obj._id}.History24h`
+          };
+        });
+
+      const objectIds = new Set(objects.map(obj => obj._id));
+
+      stations = stations.filter(station =>
+        objectIds.has(station.historyId)
+      );
+
+      stations.sort((a, b) =>
+        a.label.localeCompare(b.label, 'de')
+      );
+
+      if (stations.length === 0) {
+        throw new Error('Keine Messstationen gefunden.');
+      }
+
+      // Gespeicherte Vorauswahl verwenden, sofern vorhanden
+      if (!stations.some(s => s.id === selectedStation)) {
+        selectedStation = stations[0].id;
+      }
+
+      STATE_ID = stations.find(
+        s => s.id === selectedStation
+      ).historyId;
+
+      console.log('[loadStations] Gefundene Stationen:', stations);
+    }
+
+    // --------------------------------------------------
+    // Stations-Dropdown
+    // --------------------------------------------------
+
+    function createStationSelector() {
+      const wrapper = document.createElement('div');
+      wrapper.style.marginBottom = '16px';
+
+      const label = document.createElement('label');
+      label.textContent = 'Messstation: ';
+      label.htmlFor = 'station-select';
+
+      const select = document.createElement('select');
+      select.id = 'station-select';
+      select.style.padding = '7px';
+      select.style.marginLeft = '8px';
+
+      stations.forEach(station => {
+        const option = document.createElement('option');
+        option.value = station.id;
+        option.textContent = station.label;
+        select.appendChild(option);
+      });
+
+      select.value = selectedStation;
+
+      select.addEventListener('change', () => {
+        selectedStation = select.value;
+
+        const station = stations.find(
+          item => item.id === selectedStation
+        );
+
+        if (!station) return;
+
+        STATE_ID = station.historyId;
+        switchStation();
+      });
+
+      wrapper.appendChild(label);
+      wrapper.appendChild(select);
+
+      const componentSelect = document.getElementById('component-select');
+      componentSelect.parentElement.insertAdjacentElement(
+        'beforebegin',
+        wrapper
+      );
+    }
+
+    // --------------------------------------------------
+    // Komponenten-Dropdown
+    // --------------------------------------------------
+
+    function createComponentSelector() {
+      const wrapper = document.createElement('div');
+      wrapper.style.marginBottom = '16px';
+
+      const label = document.createElement('label');
+      label.textContent = 'Messkomponente: ';
+      label.htmlFor = 'component-select';
+
+      const select = document.createElement('select');
+      select.id = 'component-select';
+      select.style.padding = '7px';
+      select.style.marginLeft = '8px';
+
+      Object.entries(COMPONENTS).forEach(([id, component]) => {
+        const option = document.createElement('option');
+        option.value = id;
+        option.textContent = component.label;
+        select.appendChild(option);
+      });
+
+      select.value = selectedComponent;
+
+      select.addEventListener('change', () => {
+        selectedComponent = select.value;
+
+        if (lastState !== null) {
+          try {
+            renderHistory(lastState);
+          } catch (error) {
+            showMessage(`Fehler: ${error.message}`);
+          }
+        }
+      });
+
+      wrapper.appendChild(label);
+      wrapper.appendChild(select);
+
+      const canvas = document.getElementById('history-chart');
+      canvas.parentElement.insertAdjacentElement(
+        'beforebegin',
+        wrapper
+      );
+    }
+
+    // --------------------------------------------------
+    // History auslesen
+    // --------------------------------------------------
+
+    function getHistoryFromState(state) {
+      const historyData = state?.val ?? state;
+
+      if (historyData == null) {
+        throw new Error('Datenpunkt ist leer oder nicht vorhanden.');
+      }
+
+      const history = typeof historyData === 'string'
+        ? JSON.parse(historyData)
+        : historyData;
+
+      const entries = history[selectedComponent];
+
+      if (!Array.isArray(entries)) {
+        throw new Error(
+          `Keine Messreihe für Komponenten-ID ${selectedComponent} gefunden.`
+        );
+      }
+
+      return entries;
+    }
+
+    // --------------------------------------------------
+    // Diagramm aktualisieren
+    // --------------------------------------------------
+
+    function renderHistory(state) {
+      const entries = getHistoryFromState(state);
+      const component = COMPONENTS[selectedComponent];
+
+      const station = stations.find(
+        item => item.id === selectedStation
+      );
+
+      document.getElementById('station-title').textContent =
+        station ? station.label : selectedStation;
+
+      document.getElementById('station-subtitle').textContent =
+        `Messstation ${selectedStation}`;
+
+      document.getElementById('component-title').textContent =
+        component.label;
+
+      document.getElementById('component-description').textContent =
+        `Komponenten-ID ${selectedComponent} · µg/m³`;
+
+      const labels = entries.map(entry => entry.time);
+
+      const values = entries.map(entry =>
+        entry.value == null ? null : Number(entry.value)
+      );
+
+      if (values.every(value =>
+        value === null || !Number.isFinite(value)
+      )) {
+        throw new Error(
+          'Die Messreihe enthält keine numerischen Werte.'
+        );
+      }
+
+      if (!chart) {
+        chart = new Chart(
+          document.getElementById('history-chart').getContext('2d'),
+          {
+            type: 'line',
+            data: {
+              labels,
+              datasets: [{
+                label: component.label,
+                data: values,
+                borderColor: component.color,
+                backgroundColor: component.color + '1A',
+                borderWidth: 2,
+                pointRadius: 3,
+                pointHoverRadius: 5,
+                pointBackgroundColor: component.color,
+                fill: true,
+                tension: .25,
+                spanGaps: false
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              interaction: {
+                mode: 'index',
+                intersect: false
+              },
+              plugins: {
+                legend: { display: false },
+                tooltip: {
+                  callbacks: {
+                    label: c => c.parsed.y == null
+                      ? 'Keine Messung'
+                      : ` ${c.parsed.y} µg/m³`
+                  }
+                }
+              },
+              scales: {
+                x: {
+                  title: {
+                    display: true,
+                    text: 'Messzeit (Ende des Stundenintervalls)'
+                  },
+                  ticks: {
+                    maxTicksLimit: 8,
+                    maxRotation: 0
+                  }
+                },
+                y: {
+                  beginAtZero: true,
+                  title: {
+                    display: true,
+                    text: 'µg/m³'
+                  }
+                }
+              }
+            }
+          }
+        );
+      } else {
+        chart.data.labels = labels;
+        chart.data.datasets[0].data = values;
+        chart.data.datasets[0].label = component.label;
+        chart.data.datasets[0].borderColor = component.color;
+        chart.data.datasets[0].backgroundColor = component.color + '1A';
+        chart.data.datasets[0].pointBackgroundColor = component.color;
+        chart.update();
+      }
+
+      const valid = values.filter(v =>
+        v !== null && Number.isFinite(v)
+      );
+
+      document.getElementById('latest-value').textContent =
+        valid.length ? String(valid[valid.length - 1]) : '–';
+
+      document.getElementById('point-count').textContent =
+        `${valid.length} Messwerte von ${entries.length} Stunden`;
+
+      document.getElementById('updated').textContent =
+        `Abgerufen: ${new Date().toLocaleString('de-DE')}`;
+    }
+
+    // --------------------------------------------------
+    // Initiale Historie laden
+    // --------------------------------------------------
+
+    async function loadInitialHistory() {
+      try {
+        const response = await fetch(`/state/${STATE_ID}`, {
+          method: 'GET',
+          credentials: 'same-origin',
+          cache: 'no-store',
+          headers: { Accept: 'application/json' }
+        });
+
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+
+        lastState = await response.json();
+        renderHistory(lastState);
+
+        setStatus(true, 'Daten geladen');
+        showMessage(`Socket aktiv · ${STATE_ID}`);
+
+      } catch (error) {
+        setStatus(false, 'Abruf fehlgeschlagen');
+        showMessage(`Fehler beim Laden: ${error.message}`);
+      }
+    }
+
+    // --------------------------------------------------
+    // Station wechseln
+    // --------------------------------------------------
+
+    async function switchStation() {
+      try {
+        const oldStateId = previousStateId;
+
+        if (oldStateId) {
+          socket.emit('unsubscribe', oldStateId);
+        }
+
+        socket.emit('subscribe', STATE_ID);
+
+        previousStateId = STATE_ID;
+        lastState = null;
+
+        showMessage(`Lade ${selectedStation} ...`);
+
+        await loadInitialHistory();
+
+      } catch (error) {
+        setStatus(false, 'Stationswechsel fehlgeschlagen');
+        showMessage(`Fehler: ${error.message}`);
+      }
+    }
+
+    // --------------------------------------------------
+    // Anwendung initialisieren
+    // --------------------------------------------------
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      if (typeof Chart !== 'function') {
+        setStatus(false, 'Chart.js fehlt');
+        showMessage('Chart.js konnte nicht geladen werden.');
+        return;
+      }
+
+      if (!window.io || typeof io.connect !== 'function') {
+        setStatus(false, 'Socket-Client fehlt');
+        showMessage('Socket.IO-Client konnte nicht geladen werden.');
+        return;
+      }
+
+      try {
+        // Erst Stationsliste laden
+        await loadStations();
+
+        // Dropdowns aufbauen
+        createComponentSelector();
+        createStationSelector();
+
+        // Socket-Verbindung herstellen
+        socket = io.connect();
+
+        socket.on('connect', () => {
+          setStatus(true, 'Socket verbunden');
+          showMessage('Verbunden · lade Messdaten …');
+
+          socket.emit('subscribe', STATE_ID);
+          previousStateId = STATE_ID;
+
+          loadInitialHistory();
+        });
+
+        socket.on('stateChange', (id, state) => {
+          if (id !== STATE_ID || !state) return;
+
+          try {
+            lastState = state;
+            renderHistory(lastState);
+
+            setStatus(true, 'Daten aktualisiert');
+            showMessage(`Datenpunkt: ${STATE_ID}`);
+
+          } catch (error) {
+            setStatus(false, 'Darstellungsfehler');
+            showMessage(`Fehler: ${error.message}`);
+          }
+        });
+
+        socket.on('disconnect', () => {
+          setStatus(false, 'Socket getrennt');
+          showMessage(
+            'Verbindung zum ioBroker-Web-Adapter unterbrochen.'
+          );
+        });
+
+        socket.on('connect_error', error => {
+          setStatus(false, 'Verbindungsfehler');
+          showMessage(`Socket-Fehler: ${error.message}`);
+        });
+
+      } catch (error) {
+        setStatus(false, 'Initialisierung fehlgeschlagen');
+        showMessage(`Fehler: ${error.message}`);
+        console.error('[Airquality]', error);
+      }
+    });
+  </script>
+</body>
+</html>

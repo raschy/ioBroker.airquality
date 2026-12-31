@@ -43,6 +43,7 @@ You can check other adapters for examples or ask in the developer community. Usi
 ### **WORK IN PROGRESS**
 
 - (raschy) Built-in chart showing 24-hour history
+- (raschy) Switch from scheduled to daemon mode
 
 
 ### 0.2.1 (2026-12-21)

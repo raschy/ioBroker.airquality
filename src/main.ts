@@ -7,6 +7,7 @@
 // you need to create an adapter
 // Load your modules here, e.g.:
 import * as utils from '@iobroker/adapter-core';
+import { WebManager } from './web_mgr';
 import {
 	getComponents,
 	getMeasurements,
@@ -28,6 +29,7 @@ class Airquality extends utils.Adapter {
 	}
 	stationList: Stations = {};
 	components: Components = {};
+	private webManager?: WebManager;
 	private numberOfElements: number = 0;
 	private retryCount: number = 0;
 	private readonly retryDelay: number = 2;
@@ -39,6 +41,11 @@ class Airquality extends utils.Adapter {
 	 */
 	private async onReady(): Promise<void> {
 		this.log.debug('Adapter startet ...');
+		this.log.info(`[DEBUG] __dirname=${__dirname}, adapterDir=${this.adapterDir}`);
+		// Installation Website
+		this.webManager = new WebManager(this);
+		await this.webManager.start();
+
 		await this.delay(Math.floor(Math.random() * 10000 + 10)); // delay start for 10-20 seconds
 		//
 		try {
@@ -52,9 +59,7 @@ class Airquality extends utils.Adapter {
 		} catch (err: unknown) {
 			this.log.error(`[onReady] Error when calling getComponents: ${JSON.stringify(err)}`);
 		}
-		//console.log('[onReady] Components: ', this.components);
 
-		//
 		if (this.config.stations.length == 0) {
 			this.log.info('[onReady] No stations specified');
 			// if no station is selected in config
@@ -65,7 +70,7 @@ class Airquality extends utils.Adapter {
 				await this.writeStationToConfig(this.stationList[nearestStationIdx].code);
 			}
 		}
-		//
+
 		await this.controller();
 	}
 
@@ -102,7 +107,12 @@ class Airquality extends utils.Adapter {
 			}
 
 			this.log.error(`[controller] Retrieval failed after ${this.retryCount} attempts: ${String(err)}`);
-			this.stopAdapter();
+			//this.stopAdapter();
+			this.retryCount = 0;
+			this.timeoutId = this.setTimeout(() => {
+				this.timeoutId = undefined;
+				void this.controller();
+			}, 60 * 60_000);
 			return;
 		}
 
@@ -115,15 +125,25 @@ class Airquality extends utils.Adapter {
 		} catch (err: unknown) {
 			this.log.error(`[controller] Data processing failed: ${String(err)}`);
 
-			this.stopAdapter();
+			//this.stopAdapter();
+			// 3. Nächsten regulären Abruf einplanen
+			this.timeoutId = this.setTimeout(() => {
+				this.timeoutId = undefined;
+				void this.controller();
+			}, 60 * 60_000);
 			return;
 		}
 
 		this.retryCount = 0;
 		this.log.info('[controller] Data retrieved successfully.');
 
-		// 3. Scheduled-Lauf erfolgreich abgeschlossen
-		this.stopAdapter();
+		// 3a. Scheduled-Lauf erfolgreich abgeschlossen
+		//this.stopAdapter();
+		// 3. Nächsten regulären Abruf einplanen
+		this.timeoutId = this.setTimeout(() => {
+			this.timeoutId = undefined;
+			void this.controller();
+		}, 60 * 60_000);
 	}
 
 	/**
@@ -143,6 +163,7 @@ class Airquality extends utils.Adapter {
 
 				// all available components
 				const measurement = await getMeasurements(station);
+				console.log(`[worker] Measurement data for station ${station}: ${JSON.stringify(measurement)}`);
 				if (measurement.success) {
 					await this.parseData(measurement);
 					success = measurement.success;

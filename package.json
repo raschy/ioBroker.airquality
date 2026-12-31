@@ -1,10 +1,10 @@
 {
-	"name": "iobroker.airquality",	
+	"name": "iobroker.airquality",
 	"version": "0.2.1",
 	"description": "Fetch data from German UBA",
 	"author": {
-	"name": "raschy",
-	"email": "raschy@gmx.de"
+		"name": "raschy",
+		"email": "raschy@gmx.de"
 	},
 	"homepage": "https://github.com/raschy/ioBroker.airquality",
 	"license": "MIT",
@@ -25,7 +25,8 @@
 		"node": ">= 22"
 	},
 	"dependencies": {
-	"@iobroker/adapter-core": "^3.4.3"
+		"@iobroker/adapter-core": "^3.4.3",
+		"socket.io": "^4.8.4"
 	},
 	"devDependencies": {
 		"@alcalzone/release-script": "^5.2.1",
