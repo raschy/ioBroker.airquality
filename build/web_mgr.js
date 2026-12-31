@@ -48,7 +48,7 @@ class WebManager {
     /**
      * Starts the web manager
      *
-     * @returns
+     * @returns void
      */
     async start() {
         try {
@@ -185,7 +185,7 @@ class WebManager {
                 if (!clients) {
                     clients = new Set();
                     this.subscriptions.set(stateId, clients);
-                    await this.adapter.subscribeForeignStates(stateId);
+                    this.adapter.subscribeForeignStates(stateId);
                 }
                 clients.add(socket.id);
                 this.adapter.log.debug(`[WebManager] Subscribe: ${stateId} (${socket.id})`);
@@ -199,7 +199,7 @@ class WebManager {
                 clients.delete(socket.id);
                 if (clients.size === 0) {
                     this.subscriptions.delete(stateId);
-                    await this.adapter.unsubscribeForeignStates(stateId);
+                    this.adapter.unsubscribeForeignStates(stateId);
                 }
             });
             // Beim Trennen alle Abonnements dieses Browsers entfernen
@@ -208,7 +208,7 @@ class WebManager {
                     clients.delete(socket.id);
                     if (clients.size === 0) {
                         this.subscriptions.delete(stateId);
-                        await this.adapter.unsubscribeForeignStates(stateId);
+                        this.adapter.unsubscribeForeignStates(stateId);
                     }
                 }
                 this.adapter.log.info(`[WebManager] Socket-Client getrennt: ${socket.id}`);
@@ -245,7 +245,8 @@ class WebManager {
     /**
      * Creates a state to store the URL of the web page
      *
-     * @param url
+     * @param url - The URL of the web page
+     * @returns void
      */
     async createUrlState(url) {
         await this.adapter.setObjectNotExistsAsync('Web', {

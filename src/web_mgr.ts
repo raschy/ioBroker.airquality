@@ -2,13 +2,13 @@
 
 import type * as utils from '@iobroker/adapter-core';
 import * as os from 'node:os';
-import * as http from 'node:http';
+import type { Server as HttpServer } from 'node:http';
 import { Server as SocketIOServer } from 'socket.io';
 
 export class WebManager {
 	private readonly adapter: InstanceType<typeof utils.Adapter>;
 
-	private server?: import('node:http').Server;
+	private server?: HttpServer;
 	private readonly defaultPort = 8095;
 	private io?: SocketIOServer;
 
@@ -21,7 +21,7 @@ export class WebManager {
 	/**
 	 * Starts the web manager
 	 *
-	 * @returns
+	 * @returns void
 	 */
 	public async start(): Promise<void> {
 		try {
@@ -191,7 +191,7 @@ export class WebManager {
 					clients = new Set<string>();
 					this.subscriptions.set(stateId, clients);
 
-					await this.adapter.subscribeForeignStates(stateId);
+					this.adapter.subscribeForeignStates(stateId);
 				}
 
 				clients.add(socket.id);
@@ -211,7 +211,7 @@ export class WebManager {
 
 				if (clients.size === 0) {
 					this.subscriptions.delete(stateId);
-					await this.adapter.unsubscribeForeignStates(stateId);
+					this.adapter.unsubscribeForeignStates(stateId);
 				}
 			});
 
@@ -222,7 +222,7 @@ export class WebManager {
 
 					if (clients.size === 0) {
 						this.subscriptions.delete(stateId);
-						await this.adapter.unsubscribeForeignStates(stateId);
+						this.adapter.unsubscribeForeignStates(stateId);
 					}
 				}
 
@@ -266,7 +266,8 @@ export class WebManager {
 	/**
 	 * Creates a state to store the URL of the web page
 	 *
-	 * @param url
+	 * @param url - The URL of the web page
+	 * @returns void
 	 */
 	private async createUrlState(url: string): Promise<void> {
 		await this.adapter.setObjectNotExistsAsync('Web', {
