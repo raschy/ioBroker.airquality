@@ -143,6 +143,75 @@ class Airquality extends utils.Adapter {
         }
         catch (err) {
             this.retryCount++;
+            // Bis zu fünf Wiederholungen nach dem ersten Versuch
+            if (this.retryCount <= this.maxRetries) {
+                this.log.warn(`[controller] Retrieval failed (retry ${this.retryCount}/${this.maxRetries}): ${String(err)}`);
+                this.log.info(`[controller] New attempt in ${this.retryDelay} minutes...`);
+                this.timeoutId = this.setTimeout(() => {
+                    this.timeoutId = undefined;
+                    void this.controller();
+                }, this.retryDelay * 60_000);
+                return;
+            }
+            this.log.error(`[controller] Retrieval failed after ${this.retryCount} retries: ${String(err)}`);
+            this.retryCount = 0;
+            this.scheduleNextRun();
+            return;
+        }
+        // 2. Daten erfolgreich abgerufen
+        this.log.debug(`[controller] Data retrieved: ${JSON.stringify(result)}`);
+        try {
+            await this.setState('info.lastUpdate', {
+                val: Date.now(),
+                ack: true,
+            });
+        }
+        catch (err) {
+            this.log.error(`[controller] Data processing failed: ${String(err)}`);
+            this.retryCount = 0;
+            this.scheduleNextRun();
+            return;
+        }
+        this.retryCount = 0;
+        this.log.info('[controller] Data retrieved successfully.');
+        // 3. Nächsten regulären Abruf einplanen
+        this.scheduleNextRun();
+    }
+    /**
+     * Schedules the next regular data retrieval at minute 2 of the next hour.
+     */
+    scheduleNextRun() {
+        const now = new Date();
+        const nextRun = new Date(now);
+        nextRun.setSeconds(0, 0);
+        nextRun.setMinutes(2);
+        if (nextRun <= now) {
+            nextRun.setHours(nextRun.getHours() + 1);
+        }
+        const delay = nextRun.getTime() - now.getTime();
+        this.log.info(`[controller] Next regular retrieval at ${nextRun.toLocaleTimeString('de-DE')}`);
+        this.timeoutId = this.setTimeout(() => {
+            this.timeoutId = undefined;
+            void this.controller();
+        }, delay);
+    }
+    /**
+     * Controller function to manage the data retrieval and processing workflow.
+     *
+     * @returns void
+     */
+    async _controller() {
+        this.log.debug('[controller] Start controller');
+        let result;
+        // 1. Daten abrufen
+        try {
+            result = await this.worker();
+            if (!result) {
+                throw new Error('No data received.');
+            }
+        }
+        catch (err) {
+            this.retryCount++;
             if (this.retryCount < this.maxRetries) {
                 this.log.warn(`[controller] Retrieval failed (attempt ${this.retryCount}/${this.maxRetries}): ${String(err)}`);
                 this.log.info(`[controller] New attempt in ${this.retryDelay} minutes...`);
@@ -400,7 +469,7 @@ class Airquality extends utils.Adapter {
         Payload: {"stationId":"145","measurementTime":"2025-06-03 14:00:00","measurementValues":[
         [3,105,1,"1.746"],[5,5,0,"0.25"],[1,17,0,"0.85"],[9,10,0,"1"]
         ]}
-            */
+        */
         if (Object.keys(payload).length === 0) {
             this.log.debug('[parseData] No data received');
             return;
@@ -409,14 +478,6 @@ class Airquality extends utils.Adapter {
         const stationId = payload.stationId;
         const timeEndAdjusted = (0, api_calls_1.formatUbaMeasurementTime)(payload.measurementTime);
         //console.log(`[parseData] Adjusted measurement time: ${timeEndAdjusted}`);
-        //
-        /*		await this.createObject(
-            this.stationList[stationId].code,
-            this.stationList[stationId].city,
-            this.stationList[stationId].street,
-        );
-*/
-        //
         for (const item of Object.keys(payload.measurementValues)) {
             const measurement = payload.measurementValues[item];
             await this.persistData(this.stationList[stationId].code, this.components[measurement[0]].code, this.components[measurement[0]].desc, measurement[1], // Value

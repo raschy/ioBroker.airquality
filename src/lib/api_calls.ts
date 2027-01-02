@@ -453,7 +453,8 @@ export function formatUbaMeasurementTime(value: string): string {
  * @returns preparedQuery
  */
 async function prepareQueryParameters(stationCode: string): Promise<string> {
-	const queryTime = new Date();
+	//const queryTime = new Date();
+	const queryTime = new Date(2026, 11, 20, 10, 30, 0);
 
 	// Datum und Stunde des Abfragezeitpunkts
 	//const year = queryTime.getUTCFullYear();
@@ -509,7 +510,9 @@ async function prepareQueryParameters(stationCode: string): Promise<string> {
  * @returns preparedQuery
  */
 async function prepareQueryParameters24h(stationCode: string): Promise<string> {
-	const endTime = new Date();
+	//const endTime = new Date();
+	const endTime = new Date(2026, 11, 20, 10, 30, 0);
+
 	endTime.setMinutes(0, 0, 0);
 
 	// Letzte abgeschlossene Stunde

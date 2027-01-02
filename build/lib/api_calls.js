@@ -396,7 +396,8 @@ function formatUbaMeasurementTime(value) {
  * @returns preparedQuery
  */
 async function prepareQueryParameters(stationCode) {
-    const queryTime = new Date();
+    //const queryTime = new Date();
+    const queryTime = new Date(2026, 11, 20, 10, 30, 0);
     // Datum und Stunde des Abfragezeitpunkts
     //const year = queryTime.getUTCFullYear();
     //const month = String(queryTime.getUTCMonth() + 1).padStart(2, '0');
@@ -441,7 +442,8 @@ async function prepareQueryParameters(stationCode) {
  * @returns preparedQuery
  */
 async function prepareQueryParameters24h(stationCode) {
-    const endTime = new Date();
+    //const endTime = new Date();
+    const endTime = new Date(2026, 11, 20, 10, 30, 0);
     endTime.setMinutes(0, 0, 0);
     // Letzte abgeschlossene Stunde
     endTime.setHours(endTime.getHours() - 1);
